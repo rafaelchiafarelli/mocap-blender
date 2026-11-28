@@ -65,23 +65,22 @@ def s7():
     grab.request("confirm")
 def s8():
     bpy.context.scene.cursor.location = (0, 0, 0)
-    g.cursor_axis_toggle("X")
-    walk = []
-    for n in range(60):
-        g.cursor_move(0.01)
-        if n in (9, 19, 24, 29, 59):
-            walk.append([n + 1, round(bpy.context.scene.cursor.location.x, 4)])
-    log.append(["cursor walk, 1 cm steps on the 50 cm grid", walk])
-    for _ in range(60):
-        g.cursor_move(-0.01)
-    log.append(["back", round(bpy.context.scene.cursor.location.x, 4)])
+    log.append(["cursor grab X (task 56)", sorted(g.cursor_grab_start("X"))])
+    for _ in range(30):
+        grab.request("push", amount=0.01)
 def s9():
+    log.append(["cursor, 30 x 1 cm on the 50 cm grid (0.5)", round(bpy.context.scene.cursor.location.x, 4)])
+    grab.request("abandon")
+def s10():
+    log.append(["OUT: back (0)", round(bpy.context.scene.cursor.location.x, 4)])
     snap.cycle(); snap.cycle()  # off
-    bpy.context.scene.cursor.location = (0, 0, 0)
+    g.cursor_grab_start("X")
     for _ in range(3):
-        g.cursor_move(0.01)
-    log.append(["snap off: free", round(bpy.context.scene.cursor.location.x, 4)])
-seq = [s0, s1, s2, s3, s4, s5, s6, s7, s8, s9]
+        grab.request("push", amount=0.01)
+def s11():
+    log.append(["snap off: free (0.03)", round(bpy.context.scene.cursor.location.x, 4)])
+    grab.request("confirm")
+seq = [s0, s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11]
 def run():
     if not seq:
         json.dump(log, open(os.path.join(out, "grid.json"), "w")); bpy.ops.wm.quit_blender(); return None

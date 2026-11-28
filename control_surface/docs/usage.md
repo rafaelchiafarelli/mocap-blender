@@ -40,18 +40,23 @@ controller; the other shows "Standby" and does nothing until it is clicked.
   (1–10 cm) for every platter move; S2 VOL sets Blender's grid (1 mm–10 m),
   the grid that grid snapping lands on.
 - **Deck C (left)**: 1–4 move free/X/Y/Z, RE scale, IN rotate, SYNC moves the
-  view; the left platter pushes by `step`; the same number again confirms
-  (a rotation: the 90° mode first); SYNC confirms any running move, scale or
-  rotation where it is. On deck A, SYNC ends the cursor's movement.
-  CUP/CUE/PLAY clear (Object) or extrude/inset/bevel (Edit).
-- **OUT, any deck, no menu open**: twice deletes the selection (the first press
+  view; the left platter pushes by `step`. While a move, scale or rotation
+  runs, **SYNC records** the position (the operation goes on) and **OUT
+  leaves**: back to the last recorded position (the start if none), the tool
+  off; OUT blinks while a tool is on. In a rotation the same number again
+  turns the 90° mode on (back to the start or the last SYNC, then ±90° per
+  quarter platter turn) and a third time off; in a move or scale it does
+  nothing. CUP/CUE/PLAY clear (Object) or extrude/inset/bevel (Edit).
+- **OUT, any deck, no menu or tool on**: twice deletes the selection (the first press
   arms it and every OUT blinks; 5 s or any other key disarms it).
 - **Deck A (left)**: IN opens the Add menu (an added object's settings open
-  right after: platter, IN to edit, OUT/SYNC to close); 1 puts the 3D cursor at the mouse;
-  2/3/4 choose an axis for the platter to move the cursor (CUP, CUE or PLAY/PAUSE turn it off); SYNC/CUP/CUE/PLAY
+  right after: platter, IN to edit, OUT/SYNC to close); 1–4 move the 3D
+  cursor like deck C moves an object (free with the mouse / X / Y / Z, mouse +
+  platter), SYNC records, OUT goes back to the record; CUP, CUE or PLAY/PAUSE
+  end the move where it is. With the cursor still, SYNC/CUP/CUE/PLAY
   are the Snap menu (alone: the cursor, with SHIFT: the selection). CUP twice
   (the second while CUP is lit, 3 s) = vertex pick: the platter walks the active object's
-  vertices; CUP again keeps the cursor there.
+  vertices; SYNC records one, OUT goes back to the recorded one and ends.
 - **Deck B (right)**: IN opens the Properties menu; the right platter moves
   the rows or the value; IN enters/keeps, OUT back/undo, SYNC closes.
 - **VINYL left (A or C)**: snapping off → grid (lit) → geometry (blinking).

@@ -32,13 +32,13 @@ ação funciona; "—" = sem efeito nesse modo.
 | 16 | Platter esquerdo, menu aberto | anda pelos itens (~14 pulsos por item) | — | ✔ | ✔ |
 | 17 | OUT, menu aberto | toque curto: volta um nível (no primeiro nível, fecha); segurado 0,5 s: fecha | pisca enquanto o menu está aberto | ✔ | ✔ |
 | 17b | SYNC (deck A), menu aberto | fecha o menu de qualquer nível | aceso com o menu aberto | ✔ | ✔ |
-| 17c | 1 (deck A) | leva o 3D Cursor para o mouse (o mesmo do Shift + botão direito: na superfície embaixo do mouse); não faz nada com o menu Add ou a configuração do objeto aberta | aceso 1 s depois de funcionar | ✔ | ✔ |
-| 17d | 2 / 3 / 4 (deck A) | escolhe o eixo X / Y / Z: o platter esquerdo move o 3D Cursor nesse eixo, pelo `step` do S1 VOL; o mesmo botão de novo desliga; abrir o menu Add (IN) desliga, e com o menu ou a configuração aberta eles não fazem nada; CUP, CUE ou PLAY/PAUSE do deck A (com ou sem SHIFT) também desligam | aceso enquanto o eixo está escolhido | ✔ | ✔ |
-| 17e | Platter esquerdo, menu fechado, eixo escolhido | move o 3D Cursor no eixo escolhido (1–10 cm por pulso, pelo S1 VOL); com o snap de grade, pula de linha em linha da grade do S2 VOL | — | ✔ | ✔ |
+| 17c | 1 / 2 / 3 / 4 (deck A) | move o 3D Cursor como o deck C move um objeto (task 56): 1 = livre (segue o mouse no plano da vista), 2/3/4 = preso em X / Y / Z; o mouse e o platter esquerdo movem; durante o movimento outro número troca o eixo e o mesmo número não faz nada; CUP, CUE, PLAY/PAUSE (com ou sem SHIFT) ou IN (menu Add) encerram onde está; com o menu Add ou a configuração aberta não fazem nada | aceso o número do eixo em andamento | ✔ | ✔ |
+| 17d | SYNC (deck A), cursor andando (1–4 ou escolha de vértice do CUP) | **grava** a posição do cursor; o movimento continua dali | aceso enquanto o cursor anda | ✔ | ✔ |
+| 17e | OUT (deck A), cursor andando | **sai e abandona**: o cursor volta para a última posição gravada (o começo, se não apertou SYNC) e o movimento termina | piscando enquanto o cursor anda | ✔ | ✔ |
 | 17n | VINYL MODE do lado esquerdo (deck A ou C, Object e Edit) | snap (o imã do Blender, Shift+Tab): desligado → **A, grade** → **B, geometria** → desligado. Grade: mover cai na grade do Blender (S2 VOL); escalar em passos de 10 × o passo do S1 VOL (0,1–1,0); o platter do cursor anda na grade. Geometria: o objeto (ou o vértice, no Edit) gruda no vértice/aresta/face de outro objeto embaixo do mouse; o botão 1 leva o cursor ao vértice/aresta/face embaixo do mouse. Vale também para o G/S do teclado. Durante o mover/escalar aparece uma marca laranja: um anel com VERTEX/EDGE/FACE no alvo e um ponto no canto que gruda (o canto mais perto do mouse na tela), ou "snap: grid 50 cm" (o tamanho) embaixo à esquerda | aceso = grade, piscando = geometria | ✔ | ✔ |
-| 17f0 | SYNC, cursor andando (eixo 2/3/4 ou escolha de vértice do CUP) | encerra o movimento do cursor; o cursor fica onde está | aceso enquanto o cursor anda | ✔ | ✔ |
+| 17f0 | Platter esquerdo, cursor andando | empurra o cursor pelo passo do S1 VOL (no eixo; livre = horizontal da vista); com o snap de grade, cai na grade do S2 VOL | — | ✔ | ✔ |
 | 17f | SYNC (menu fechado, cursor parado) | Cursor to Selected: o cursor vai para o centro da seleção | aceso 1 s | ✔ | ✔ |
-| 17g | CUP | Cursor to Active: o cursor vai para o objeto ativo (Edit: vértice ativo). **CUP de novo enquanto ele está aceso (3 s)**: escolher vértice — o platter esquerdo leva o cursor de um vértice ao vizinho (~14 pulsos cada); **mais um CUP** encerra e o cursor fica | aceso 3 s; piscando escolhendo vértice | ✔ | ✔ |
+| 17g | CUP | Cursor to Active: o cursor vai para o objeto ativo (Edit: vértice ativo). **CUP de novo enquanto ele está aceso (3 s)**: escolher vértice — o platter esquerdo leva o cursor de um vértice ao vizinho (~14 pulsos cada); SYNC grava o vértice, OUT volta o cursor para o vértice gravado e encerra (task 56: o CUP não encerra mais) | aceso 3 s; piscando escolhendo vértice | ✔ | ✔ |
 | 17h | CUE | Cursor to Grid: o cursor vai para o ponto da grade mais próximo (grade do Blender: o tamanho do S2 VOL, 1 m se não mexido) | aceso 1 s | ✔ | ✔ |
 | 17i | PLAY/PAUSE | Cursor to World Origin: o cursor volta para (0, 0, 0) | aceso 1 s | ✔ | ✔ |
 | 17j | SHIFT + SYNC | Selection to Cursor: cada selecionado vai para o cursor (todos no mesmo ponto) | aceso 1 s | ✔ | ✔ |
@@ -50,23 +50,24 @@ ação funciona; "—" = sem efeito nesse modo.
 
 | # | Controle | Ação | LED | Object | Edit |
 |---|---|---|---|---|---|
-| 18a | SYNC, com mover / escalar / girar em andamento | termina a operação: o objeto fica travado onde está (o modo livre, sem passar pelo de 90°); a ferramenta continua armada | aceso durante a operação | ✔ | ✔ |
+| 18a | SYNC, com mover / escalar / girar em andamento | **grava** a posição atual; a operação continua dali (task 56) | aceso durante a operação | ✔ | ✔ |
+| 18b | OUT (deck C), ferramenta ligada (mover / escalar / girar em andamento, ou RE / IN aceso) | **sai e abandona**: volta para a última posição gravada (o começo, se não apertou SYNC) e desliga a ferramenta (task 56) | piscando enquanto a ferramenta está ligada | ✔ | ✔ |
 | 18 | SYNC, sem operação em andamento | apagado → aceso → piscando → apagado; ligar desliga as outras ferramentas | aceso / piscando | ✔ | ✔ |
 | 19 | Platter esquerdo, SYNC aceso | sobe/desce a vista (na vista da câmera: a câmera) | — | ✔ | ✔ |
 | 20 | Platter esquerdo, SYNC piscando | vista para esquerda/direita (na vista da câmera: a câmera) | — | ✔ | ✔ |
 | 21 | RE (scale) | 1º toque: começa um scale livre (botão 1 aceso); 2º: liga a cage; 3º: desliga | aceso ligado; piscando com cage | ✔ objetos | ✔ vértices |
 | 22 | IN (rotação) | o mesmo ciclo do RE, para rotação | aceso ligado; piscando com cage | ✔ objetos | ✔ vértices |
-| 23 | 1 / 2 / 3 / 4 | grab livre / X / Y / Z (com RE ou IN ligado: scale ou rotação nesse eixo); mesmo botão de novo confirma (na rotação: liga o modo 90°, ver 24b); outro número troca o eixo (na rotação, o giro do eixo anterior é desfeito); o mouse funciona como no G/S/R | aceso enquanto a operação roda | ✔ objetos | ✔ vértices |
+| 23 | 1 / 2 / 3 / 4 | grab livre / X / Y / Z (com RE ou IN ligado: scale ou rotação nesse eixo); mesmo botão de novo não faz nada (na rotação: liga / desliga o modo 90°, ver 24b); outro número troca o eixo (na rotação, volta para a posição gravada); o mouse funciona como no G/S/R; só o SYNC grava e só o OUT sai (task 56) | aceso enquanto a operação roda | ✔ objetos | ✔ vértices |
 | 24 | Platter esquerdo, durante um grab | empurra pelo passo do S1 VOL (move no eixo; livre = horizontal da vista; scale; rotação) | — | ✔ | ✔ |
-| 24b | 1 / 2 / 3 / 4, 2º clique durante uma rotação | modo 90° ("tombo"): o objeto encaixa no ângulo absoluto mais próximo (0/90/180/270°) naquele eixo e o mouse é ignorado; cada ¼ de volta do platter = exatamente ±90°; outro número troca o eixo mantendo o modo 90°, e a rotação do eixo anterior é desfeita (o novo eixo começa em 0°); 3º clique confirma. No Edit Mode e no eixo livre, os 90° contam do início | o número pisca no modo 90° | ✔ | ✔ |
+| 24b | 1 / 2 / 3 / 4, 2º clique durante uma rotação | modo 90° ("tombo"): o objeto volta para a posição do começo da rotação (ou do último SYNC) e o mouse é ignorado — IN, 2, 2 deixa o objeto onde estava; cada ¼ de volta do platter = exatamente ±90° a partir dali; outro número troca o eixo mantendo o modo 90° e volta para a posição gravada (o novo eixo começa em 0°); 3º clique desliga o modo 90° e a rotação continua livre de onde está (task 56) | o número pisca no modo 90° | ✔ | ✔ |
 | 25 | SHIFT + platter esquerdo, cage ligada | troca o ponto fixo entre os 27 pontos da caixa (centro, faces, arestas, cantos); uma volta passa por todos; caixa e ponto desenhados no viewport | — | ✔ | ✔ (caixa dos vértices) |
-| 26 | CUP | Object: Clear Location. Edit: **Extrude** e já entra num grab ao longo da normal (mouse + platter); CUP de novo ou clique confirma | Object: aceso 2 s se funcionou. Edit: aceso durante o extrude | ✔ | ✔ |
+| 26 | CUP | Object: Clear Location. Edit: **Extrude** e já entra num grab ao longo da normal (mouse + platter); CUP de novo confirma; SYNC ou clique gravam; OUT volta (a geometria extrudada fica) | Object: aceso 2 s se funcionou. Edit: aceso durante o extrude | ✔ | ✔ |
 | 27 | CUE | Object: Clear Rotation. Edit: **Inset** (1 cm); o platter ajusta a espessura; CUE de novo termina | Object: aceso 2 s. Edit: aceso ajustando | ✔ | ✔ |
 | 28 | PLAY/PAUSE | Object: Clear Scale. Edit: **Bevel** (1 cm, 1 segmento); platter = largura, SHIFT + platter = segmentos; PLAY de novo termina | Object: aceso 2 s. Edit: aceso ajustando | ✔ | ✔ |
 | 29 | SHIFT + CUP | Object: Apply Location. Edit: **Loop Cut** no anel da aresta ativa (ou primeira selecionada); platter = número de cortes; SHIFT + CUP de novo termina | Object: aceso 2 s. Edit: piscando ajustando | ✔ | ✔ |
 | 30 | SHIFT + CUE | Object: Apply Rotation. Edit: **Subdivide** | aceso 2 s se funcionou | ✔ | ✔ |
 | 31 | SHIFT + PLAY/PAUSE | Object: Apply Scale. Edit: **Merge at Center** | aceso 2 s se funcionou | ✔ | ✔ |
-| 32 | OUT (qualquer deck, sem menu aberto) | 1º toque arma a deleção (vale para os 4 decks: arma num, apaga em outro; com um menu aberto, o OUT de A/B fica no menu e o de C/D não faz nada); 2º toque apaga a seleção (Edit: vértices/arestas/faces pelo modo de seleção). Desarma sozinho depois de 5 s, ou ao apertar qualquer outra tecla (de qualquer deck), mudar a seleção ou o modo, ou ligar outra ferramenta. Confirma antes um grab em andamento | pisca rápido enquanto armado; aceso 2 s depois de apagar | ✔ objetos | ✔ |
+| 32 | OUT (qualquer deck, sem menu aberto, sem ferramenta ligada nem cursor andando) | 1º toque arma a deleção (vale para os 4 decks: arma num, apaga em outro; com um menu aberto, o OUT de A/B fica no menu e o de C/D não faz nada); 2º toque apaga a seleção (Edit: vértices/arestas/faces pelo modo de seleção). Desarma sozinho depois de 5 s, ou ao apertar qualquer outra tecla (de qualquer deck), mudar a seleção ou o modo, ou ligar outra ferramenta. Confirma antes um grab em andamento | pisca rápido enquanto armado; aceso 2 s depois de apagar | ✔ objetos | ✔ |
 
 | 32b | VINYL MODE (deck C) | o snap, igual ao 17n (o VINYL não depende do deck) | aceso = grade, piscando = geometria | ✔ | ✔ |
 
@@ -98,9 +99,9 @@ ação funciona; "—" = sem efeito nesse modo.
 
 | # | Regra |
 |---|---|
-| 34 | Uma ferramenta por deck: SYNC, mover, scale e rotação não ficam ligados juntos; ligar uma desliga as outras e confirma a operação em andamento. |
+| 34 | Uma ferramenta por deck: SYNC, mover, scale e rotação não ficam ligados juntos; ligar uma desliga as outras e confirma a operação em andamento onde está (também o movimento do cursor do deck A). |
 | 35 | Scale e rotação continuam ligados depois que a operação termina, até mudar a seleção de objetos, apertar o botão de novo ou trocar de ferramenta. |
-| 36 | Grab: clique esquerdo ou Enter confirmam; botão direito ou Esc cancelam (volta ao começo). |
+| 36 | Grab (objeto e cursor): clique esquerdo ou Enter = SYNC (grava); botão direito ou Esc = OUT (volta para a última posição gravada e sai). |
 | 37 | Center tap: os FILTER e os knobs HI/MID/LOW só passam a funcionar depois de chegar ao centro. |
 | 38 | LEDs mostram o estado do Blender (mudar pelo teclado também muda o LED); o LED de um botão é reenviado depois de cada toque. |
 | 39 | Troca de deck: os LEDs daquele deck acendem um por um e voltam ao estado. |

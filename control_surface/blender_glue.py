@@ -67,13 +67,33 @@ def _orbit_selection():
     return bool(bpy.context.preferences.inputs.use_rotate_around_active)
 
 
-def _grab_axis():
+def _grab_of(target):
+    """The running grab if it moves `target` (SELECTION / CURSOR), else None."""
     g = grab.state()
+    return g if g and g["target"] == target else None
+
+
+def _grab_axis():
+    g = _grab_of("SELECTION")
     return g["axis"] if g else "NONE"
 
 
+def _cursor_axis():
+    """The cursor grab's axis (deck A 1-4: FREE / X / Y / Z), else NONE."""
+    g = _grab_of("CURSOR")
+    return g["axis"] if g else "NONE"
+
+
+def tool_on():
+    """Deck C has a tool on: a grab of the selection runs, or scale/rotate is armed (OUT blinks)."""
+    return (_grab_of("SELECTION") is not None or grab.tool_mode("SCALE") != "OFF"
+            or grab.tool_mode("ROTATE") != "OFF")
+
+
 STATES = {
-    "grabbing": lambda: grab.state() is not None,
+    "grabbing": lambda: _grab_of("SELECTION") is not None,
+    "cursor_grabbing": lambda: _grab_of("CURSOR") is not None,
+    "tool_on": lambda: tool_on(),
     "scale_mode": lambda: grab.tool_mode("SCALE"),
     "rotate_mode": lambda: grab.tool_mode("ROTATE"),
     "grab_snap": grab.snap_on,
@@ -88,7 +108,7 @@ STATES = {
     "add_menu": add_menu.is_open,
     "add_config": lambda: props_menu.config_open(),
     "grab_axis": _grab_axis,
-    "cursor_axis": lambda: _cursor_axis,
+    "cursor_axis": lambda: _cursor_axis(),
     "cursor_pick": lambda: cursor_pick(),
     "cursor_moving": lambda: cursor_moving(),
     "snap_mode": lambda: snap.mode(),
@@ -217,7 +237,6 @@ def tool_toggle(mode):
 
 # --- 3D cursor (deck A, task 43) ----------------------------------------------
 
-_cursor_axis = "NONE"  # X / Y / Z: the axis the left platter (deck A) moves the 3D cursor along
 
 
 def cursor_to_mouse():
@@ -257,15 +276,47 @@ def cursor_pick():
 
 
 def cursor_moving():
-    """Deck A moves the 3D cursor: an axis for the platter (2/3/4) or the vertex pick."""
-    return _cursor_axis != "NONE" or _pick is not None
+    """Deck A moves the 3D cursor: its grab (1-4) or the vertex pick (OUT blinks)."""
+    return _grab_of("CURSOR") is not None or _pick is not None
 
 
-def cursor_done():
-    """SYNC (deck A, task 55): end the cursor's movement; the cursor stays where it is."""
-    global _cursor_axis, _pick, _cup_at
-    _cursor_axis, _pick, _cup_at = "NONE", None, None
+def cursor_grab_start(axis):
+    """1/2/3/4 (deck A, task 56): move the 3D cursor like deck C moves an object:
+    free (the mouse in the view plane) or along X/Y/Z, mouse + platter; a running
+    grab of the selection is confirmed where it is, the vertex pick ends."""
+    global _pick, _cup_at
+    if grab.state() is not None:
+        grab.request("confirm")
+    _pick, _cup_at = None, None
+    return run_operator("control_surface.grab_cursor", {"mode": "MOVE", "axis": axis}, "INVOKE_DEFAULT")
+
+
+def cursor_save():
+    """SYNC (deck A, task 56): record where the cursor is now; its grab or pick goes on."""
+    if _grab_of("CURSOR") is not None:
+        return grab.request("save")
+    if _pick is not None:
+        _pick["saved"] = bpy.context.scene.cursor.location.copy()
     return {"FINISHED"}
+
+
+def cursor_out():
+    """OUT (deck A, task 56): the cursor back where it was last recorded (the
+    start, or the last SYNC); its grab or pick ends."""
+    global _pick, _cup_at
+    if _grab_of("CURSOR") is not None:
+        return grab.request("abandon")
+    if _pick is not None:
+        bpy.context.scene.cursor.location = _pick["saved"]
+        _pick, _cup_at = None, None
+        _redraw()
+    return {"FINISHED"}
+
+
+def _cursor_grab_end():
+    """Another deck A function takes over: the cursor grab ends where it is."""
+    if _grab_of("CURSOR") is not None:
+        grab.request("confirm")
 
 
 def _cup_lit(now):
@@ -277,11 +328,11 @@ def _cup_lit(now):
 
 def cursor_cup():
     """CUP (deck A): the 3D cursor to the active object; CUP again while its
-    LED is lit: pick one of its vertices with the platter (CUP blinks); CUP
-    again: done, the cursor stays there."""
+    LED is lit: pick one of its vertices with the platter (CUP blinks); SYNC
+    records, OUT goes back to the recorded vertex and ends (task 56: CUP no
+    longer ends it)."""
     global _cup_at, _pick
     if _pick is not None:
-        _pick = None
         return {"FINISHED"}
     now = time.monotonic()
     if _cup_at is not None and _cup_lit(now):
@@ -290,7 +341,8 @@ def cursor_cup():
         order = tour.vertex_tour(co, bpy.context.scene.cursor.location)
         if not order:
             raise RuntimeError("the active object has no vertices")
-        _pick = {"points": [Vector(co[i]) for i in order], "index": 0, "acc": 0.0}
+        _pick = {"points": [Vector(co[i]) for i in order], "index": 0, "acc": 0.0,
+                 "saved": bpy.context.scene.cursor.location.copy()}
         bpy.context.scene.cursor.location = _pick["points"][0]
         _redraw()
         return {"FINISHED"}
@@ -313,39 +365,6 @@ def cursor_pick_step(pulses):
         _pick["index"] = (_pick["index"] + n) % len(pts)
         bpy.context.scene.cursor.location = pts[_pick["index"]]
         _redraw()
-    return {"FINISHED"}
-
-
-def cursor_axis_toggle(axis):
-    """2/3/4 (deck A): the platter moves the 3D cursor along X/Y/Z; the same button again: off."""
-    global _cursor_axis
-    _cursor_axis = "NONE" if _cursor_axis == axis else axis
-    return {"FINISHED"}
-
-
-_cursor_free = None  # (axis index, unsnapped coordinate, coordinate shown) of the grid walk
-
-
-def cursor_move(amount):
-    """Left platter (deck A): the 3D cursor along the chosen global axis, in metres.
-    Grid snapping (VINYL lit): the platter moves an unsnapped coordinate and the
-    cursor shows it rounded to the viewport grid (`grid_size`, S2 VOL), so a
-    1 cm step still crosses a 1 m grid."""
-    global _cursor_free
-    if _cursor_axis not in ("X", "Y", "Z"):
-        return {"FINISHED"}
-    loc = bpy.context.scene.cursor.location
-    i = "XYZ".index(_cursor_axis)
-    if snap.mode() == "grid":
-        if _cursor_free is None or _cursor_free[0] != i or abs(_cursor_free[2] - loc[i]) > 1e-9:
-            _cursor_free = (i, loc[i], loc[i])   # the cursor was moved by something else
-        free = _cursor_free[1] + amount
-        loc[i] = snap.round_to(free, grid_size())
-        _cursor_free = (i, free, loc[i])
-    else:
-        loc[i] += amount
-        _cursor_free = None
-    _redraw()
     return {"FINISHED"}
 
 
@@ -465,6 +484,16 @@ def move_start(axis):
     return grab_start("MOVE", axis)
 
 
+def tool_out():
+    """OUT (deck C, task 56): leave and abandon — a running grab of the
+    selection goes back to its recorded state (the start, or the last SYNC) —
+    and the deck's tool goes off."""
+    if _grab_of("SELECTION") is not None:
+        grab.request("abandon")
+    grab.end_tools()
+    return {"FINISHED"}
+
+
 _delete_armed = None  # (mode, selection) when OUT was pressed once, else None
 _delete_armed_at = 0.0
 DELETE_ARMED_S = 5.0  # the armed delete ends by itself after this (Rafael, 2026-11-22)
@@ -505,13 +534,14 @@ AXIS_OFF_KEYS = ("CUP L/A", "CUE L/A", "PLAY/PAUSE L/A")  # with or without SHIF
 def on_event(cid, event):
     """Every decoded event of the owning Blender, before its bindings: any key
     other than an OUT (on any deck, platter touches excepted) disarms the delete;
-    deck A's CUP / CUE / PLAY/PAUSE turn the cursor axis (2/3/4) off (task 51);
-    deck A's IN (the Add menu) turns it and the vertex pick off (task 54)."""
-    global _cursor_axis, _pick
+    deck A's CUP / CUE / PLAY/PAUSE end the cursor grab where it is (task 51;
+    task 56: the grab, before the axis); deck A's IN (the Add menu) ends it and
+    the vertex pick (task 54)."""
+    global _pick
     if event == "press" and cid.split("+")[0] in AXIS_OFF_KEYS:
-        _cursor_axis = "NONE"
+        _cursor_grab_end()
     if event == "press" and cid == "IN L/A":  # the Add menu interrupts the 3D cursor (task 54)
-        _cursor_axis = "NONE"
+        _cursor_grab_end()
         _pick = None
     if (_delete_armed is not None and event == "press" and not cid.startswith("OUT ")
             and not cid.endswith(" touch")):
@@ -667,17 +697,20 @@ ACTIONS = {
     "tool_toggle": tool_toggle,
     "move_start": move_start,
     "cursor_to_mouse": cursor_to_mouse,
-    "cursor_axis_toggle": cursor_axis_toggle,
-    "cursor_move": cursor_move,
+    "cursor_grab_start": cursor_grab_start,
+    "cursor_save": cursor_save,
+    "cursor_out": cursor_out,
     "grid_set": grid_set,
     "cursor_cup": cursor_cup,
     "cursor_pick_step": cursor_pick_step,
-    "cursor_done": cursor_done,
     "snap_cycle": lambda: snap.cycle(),
     "sync_cycle": lambda: grab.sync_cycle(),
     "cage_step": lambda delta: grab.cage_step(delta),
     "rotate_tip": lambda pulses: grab.rotate_tip(pulses),
     "rotate_snap_on": lambda: grab.rotate_snap_on(),
+    "rotate_snap_off": lambda: grab.rotate_snap_off(),
+    "grab_save": lambda: grab.request("save"),
+    "tool_out": lambda: tool_out(),
     "grab_start": grab_start,
     "grab_confirm": lambda: grab.request("confirm"),
     "grab_axis": lambda axis: grab.request("axis", axis=axis),

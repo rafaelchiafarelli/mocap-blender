@@ -1,6 +1,6 @@
 # control_surface — software specification
 
-State: version 0.1.59, 2026-11-22. This page describes what the add-on does
+State: version 0.1.60, 2026-11-28. This page describes what the add-on does
 and how it is built. What each button does today, in one table, is in
 [`../README.md`](../README.md) and, in Portuguese, in
 [`../acoes-4mix.md`](../acoes-4mix.md). The file-by-file as-built notes are in
@@ -18,8 +18,8 @@ or at app.diagrams.net):
 | `05-seq-connect.drawio` | sequence | Connect: loading, validation, ports, intro |
 | `06-seq-button-press.drawio` | sequence | a button press (CUE D) and its LED |
 | `07-seq-properties-menu-window.drawio` | sequence | the Properties menu, the 4-Mix window, mouse and click outside |
-| `08-seq-grab-snap.drawio` | sequence | snapping on, a move grab with the platter, confirm |
-| `09-state-machines.drawio` | UML state | snap, deck C tools, the menus, the 4-Mix window, ownership, the 3D cursor axis |
+| `08-seq-grab-snap.drawio` | sequence | snapping on, a move grab with the platter, SYNC records, OUT leaves |
+| `09-state-machines.drawio` | UML state | snap, deck C tools, the menus, the 4-Mix window, ownership, the 3D cursor grab and vertex pick |
 
 ## 1. Purpose and scope
 
@@ -77,7 +77,7 @@ mapping behaviour runs in pytest with fakes.
   5. `engine.update()` (§7).
 - **Modal tools.** The grab (`control_surface.grab`) is a Blender modal
   operator with its own 20 ms event timer. The controller talks to it through
-  a shared dict (`grab.request(what, …)`: push, axis, confirm, cancel, tips),
+  a shared dict (`grab.request(what, …)`: push, axis, save, confirm, abandon, tips),
   which the operator reads on its next event.
 - **Debug log.** DJ-Tech panel → "Debug log": every message in (with the
   decoded control and event), every LED out (or "out(standby, not sent)"), and
@@ -180,14 +180,16 @@ mapping's toggles), usable in `when` and in indicators:
 | `view_perspective` | PERSP, ORTHO, CAMERA, NONE | first 3D View |
 | `view_axis` | FRONT, BACK, RIGHT, LEFT, TOP, BOTTOM, NONE | first 3D View |
 | `orbit_selection` | true/false | Preferences → Navigation |
-| `grabbing`, `grab_axis`, `grab_snap` | running grab, its axis, 90° mode | `grab.py` |
+| `grabbing`, `grab_axis`, `grab_snap` | running grab of the selection, its axis, 90° mode | `grab.py` |
+| `tool_on` | true/false: a grab of the selection, or scale/rotate armed (OUT L/C blinks) | `grab.py` |
+| `cursor_grabbing`, `cursor_moving` | true/false: the 3D cursor's grab; its grab or the vertex pick (OUT L/A blinks) | deck A |
 | `scale_mode`, `rotate_mode` | OFF, ARMED, RUNNING | `grab.py` |
 | `cage`, `sync_mode` | true/false; off, on, blink | `grab.py` |
 | `delete_armed` | true/false | first OUT press (any deck, no menu open) |
 | `adjusting`, `adjust_active` | operator id / NONE; true/false | `adjust.py` |
 | `mesh_select_mode` | VERT, EDGE, FACE, NONE | Edit Mode tool settings |
 | `add_menu`, `props_menu`, `props_editing` | true/false | the menus |
-| `cursor_axis` | NONE, X, Y, Z | deck A 3D cursor |
+| `cursor_axis` | NONE, FREE, X, Y, Z | the 3D cursor grab's axis |
 | `cursor_pick` | true/false | deck A vertex pick (CUP twice) |
 | `snap_mode` | off, grid, geometry | Blender's magnet (`snap.py`) |
 
@@ -197,12 +199,12 @@ Actions (`ACTIONS` in `blender_glue.py`):
 |---|---|
 | View | `camera_move(x, y, forward)`, `view_move(x, y)`, `view_projection(type)`, `orbit_selection_toggle` |
 | Selection | `select_by_knob(value, knob)`, `select_mode_cycle` |
-| Deck C tools | `move_start(axis)`, `tool_toggle(mode)`, `grab_start(mode, axis)`, `grab_confirm`, `grab_axis(axis)`, `grab_push(amount, along)`, `sync_cycle`, `cage_step(delta)`, `rotate_snap_on`, `rotate_tip(pulses)` |
+| Deck C tools | `move_start(axis)`, `tool_toggle(mode)`, `grab_start(mode, axis)`, `grab_confirm`, `grab_save`, `tool_out`, `grab_axis(axis)`, `grab_push(amount, along)`, `sync_cycle`, `cage_step(delta)`, `rotate_snap_on`, `rotate_snap_off`, `rotate_tip(pulses)` |
 | Delete | `delete_arm`, `delete_confirm`, `delete_selected` |
 | Edit Mode tools | `extrude_start`, `adjust_start(op, props, main, second)`, `adjust_change(which, amount)`, `adjust_end`, `loopcut_start` |
 | Add menu (deck A) | `add_menu_toggle`, `add_menu_step(pulses)`, `add_menu_back`, `add_menu_cancel`, `add_menu_close`, `add_out_down`, `add_out_up` |
 | Properties menu (deck B) | `props_toggle`, `props_step(pulses, amount)`, `props_cancel`, `props_close`, `props_out_down`, `props_out_up` |
-| 3D cursor (deck A) | `cursor_to_mouse`, `cursor_axis_toggle(axis)`, `cursor_move(amount)`, `cursor_cup`, `cursor_pick_step(pulses)` |
+| 3D cursor (deck A) | `cursor_grab_start(axis)`, `cursor_save`, `cursor_out`, `cursor_cup`, `cursor_pick_step(pulses)`; `cursor_to_mouse` (unbound) |
 | Snapping | `snap_cycle` |
 
 ## 9. Features
@@ -220,25 +222,32 @@ the camera by `step`. C FILTER selects one object in Outliner order
 
 One tool at a time (`09-state-machines.drawio`): SYNC (the left platter moves
 the view or the camera), MOVE (1 free / 2 X / 3 Y / 4 Z), SCALE (RE) and
-ROTATE (IN). Turning one on turns the others off and confirms a running grab.
-SYNC with a grab running (move, scale, rotation, the extrusion) confirms it
-where it is and lights while it runs (task 55: the 2nd press of a rotation's
-number enters the 90° mode, so a free angle had no way to be kept); with no
-grab it cycles the view's SYNC as before. On deck A, SYNC ends the 3D
-cursor's movement (an axis or the vertex pick; state `cursor_moving`,
-action `cursor_done`) and lights while it moves.
+ROTATE (IN). Turning one on turns the others off and confirms a running grab
+where it is. **SYNC records, OUT leaves** (task 56, replacing task 55's SYNC
+= confirm): with a grab running (move, scale, rotation, the extrusion) SYNC
+records the current state and the grab goes on from there (lit while it
+runs); OUT (state `tool_on`: a grab of the selection, or RE/IN armed; it
+blinks) puts the last record back — the start if SYNC was not pressed — and
+turns the tool off. With no grab SYNC cycles the view's SYNC as before. On
+deck A the same SYNC/OUT apply to the 3D cursor (state `cursor_moving`: its
+grab or the vertex pick).
 
 - **The grab** (`grab.py`) is the add-on's own modal operator, because
   Blender's G/S/R recompute everything from the mouse (a platter push would be
   lost) and cannot be confirmed from outside. It follows the mouse like G/S/R
   and adds the platter's pushes (move: `step` metres; scale ×(1 ± `step`);
-  rotate `step` × 100 degrees). Left click / Enter / the same button confirm;
-  right click / Esc cancel. Object Mode: the selected objects around their
-  median; Edit Mode: the selected vertices.
+  rotate `step` × 100 degrees). Left click / Enter = SYNC, right click / Esc
+  = OUT; the same button again does nothing (in a rotation it toggles the
+  90° mode). Object Mode: the selected objects around their median; Edit
+  Mode: the selected vertices. The same operator moves the 3D cursor
+  (`control_surface.grab_cursor`, deck A 1–4: free in the view plane or
+  along X/Y/Z, mouse + platter, snapping).
 - **Cage**: RE/IN pressed again keep the tool on with a fixed point on the
   selection's box (27 points, SHIFT + platter steps through them).
-- **90° mode**: in a rotation, the axis button's second press snaps the angle
-  to absolute 0/90/180/270° and every quarter platter turn is ±90°.
+- **90° mode**: in a rotation, the axis button's second press goes back to
+  the rotation's base (the start, or the last SYNC) and every quarter platter
+  turn is ±90° from there (task 56; before, it snapped to absolute
+  0/90/180/270°); the third press leaves the 90° mode where it is.
 - **Clear / Apply / Delete**: CUP/CUE/PLAY clear location/rotation/scale,
   with SHIFT apply them. **Delete**: with no menu open, OUT on any deck arms
   the delete (all four OUT LEDs blink fast), a second OUT on any deck deletes
@@ -274,8 +283,8 @@ default VERTEX/EDGE/FACE) → off.
   under the mouse (ray cast skipping the moving objects). The point of the
   selection that lands on it follows Blender's *Snap With* (CLOSEST: the
   nearest origin, box corner or vertex; ACTIVE; else the pivot). A scale
-  takes the factor that brings the nearest selection point onto it. Deck A's
-  1 puts the 3D cursor on it. Moving with CLOSEST, the point that snaps is
+  takes the factor that brings the nearest selection point onto it. The 3D
+  cursor grab (deck A 1–4) snaps the cursor onto it. Moving with CLOSEST, the point that snaps is
   the selection point nearest the mouse *on screen* (the corner being pointed
   at); picking the nearest in 3D made the object swap corners as the mouse
   crossed it.
@@ -305,17 +314,19 @@ default VERTEX/EDGE/FACE) → off.
   registered operator can be freed under the window); the registered
   operator gets them too. Closing pushes an undo step if anything changed.
   Ends by itself on a mode change, Ctrl+Z, or the object deleted.
-- **3D cursor**: 1 → the cursor to the mouse (Blender's `view3d.cursor3d`
-  run in the 3D View region under the window's last mouse position); 1–4 do
-  nothing while the Add menu or its settings are open, and IN turns the axis
-  and the vertex pick off (task 54); 2/3/4 →
-  the platter moves the cursor along X/Y/Z by `step` (same button, or deck
-  A's CUP / CUE / PLAY/PAUSE with or without SHIFT: off; `on_event`).
+- **3D cursor** (task 56: like deck C moves an object): 1/2/3/4 → the
+  cursor grab, free (the mouse in the view plane) / X / Y / Z, mouse +
+  platter (`step`); during it another number changes the axis, the same one
+  does nothing; SYNC records, OUT goes back to the record and ends; deck A's
+  CUP / CUE / PLAY/PAUSE (with or without SHIFT) and IN end it where it is
+  (`on_event`); 1–4 do nothing while the Add menu or its settings are open,
+  and IN also ends the vertex pick (task 54).
   CUP sends the cursor to the active object; CUP again while its LED is lit
   (`flash_ms` 3000, `Engine.flashing`) starts the
   **vertex pick**: the platter walks the active mesh's vertices in a
   nearest-neighbour order starting at the cursor (`tour.py`; ~14 pulses per
-  vertex; CUP blinks); a third CUP ends it and the cursor stays.
+  vertex; CUP blinks); SYNC records the vertex, OUT puts the cursor back at
+  the record and ends the pick (task 56: CUP no longer ends it).
 - **Snap menu** (Shift+S): SYNC/CUP/CUE/PLAY → cursor to Selected / Active /
   Grid / World Origin; with SHIFT → selection to Cursor / Active / Grid /
   Cursor (Keep Offset).

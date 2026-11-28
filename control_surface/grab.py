@@ -8,8 +8,11 @@ confirm them. The modal operator here:
   distance; uniform, or one axis) or like R (the mouse's angle around the
   pivot; free: around the view axis, or around a global axis);
 - adds the controller's pushes (`push`) on top of the mouse;
-- ends with left click / Enter (confirm), right click / Esc (cancel), or
-  `request("confirm")` from the controller;
+- SYNC (`request("save")`, or left click / Enter) records the current state
+  and goes on from there; OUT (`request("abandon")`, or right click / Esc)
+  puts the last recorded state back (the start if none) and ends (task 56);
+  `request("confirm")` (another tool takes over) ends where it is;
+- the 3D cursor too (`CONTROLSURFACE_OT_grab_cursor`, MOVE only, task 56);
 - Object Mode, every selected object, around their median point.
 - snapping (task 45, `snap.py`, Blender's magnet): grid → move lands on a
   grid of `step`, scale factors in steps of 10 × `step`; geometry → the
@@ -235,7 +238,9 @@ def _selection():
 
 
 def state():
-    return None if _running is None else {"axis": _running["axis"], "mode": _running["mode"]}
+    """The running grab: axis, mode and target (SELECTION / CURSOR), or None."""
+    return None if _running is None else {"axis": _running["axis"], "mode": _running["mode"],
+                                          "target": _running["target"]}
 
 
 def tool_mode(mode):
@@ -297,11 +302,20 @@ def sync_cycle():
 
 
 def rotate_snap_on():
-    """Second press of the running rotation's axis button: the platter now
-    turns in 90° steps (rotate_tip); the third press confirms."""
+    """Second press of the running rotation's axis button: back to the base
+    (the start or the last SYNC), and the platter turns in 90° steps from there
+    (rotate_tip); the third press turns it off (rotate_snap_off)."""
     if _running is None or _running["mode"] != "ROTATE":
         raise RuntimeError("no rotation running")
     _running["snap"] = True
+    return {"FINISHED"}
+
+
+def rotate_snap_off():
+    """Third press (task 56): out of the 90° mode; the rotation goes on freely from where it is."""
+    if _running is None or _running["mode"] != "ROTATE":
+        raise RuntimeError("no rotation running")
+    _running["snap"] = False
     return {"FINISHED"}
 
 
@@ -327,15 +341,21 @@ def rotate_tip(pulses):
 
 
 def request(what, **kw):
-    """From the controller: confirm / cancel / axis=<A> / push.
+    """From the controller: save / confirm / abandon / axis=<A> / push.
 
-    confirm/cancel detach the grab at once (a new one may start right away);
-    its operator ends on its next tick.
+    save (SYNC, task 56) records where things are now and the grab goes on;
+    confirm (another tool takes over) keeps the current position; abandon
+    (OUT) puts the recorded state back. confirm/abandon detach the grab at
+    once (a new one may start right away); its operator ends on its next tick.
     """
     global _running
     if _running is None:
         raise RuntimeError("no grab running")
-    if what == "axis":
+    if what == "save":
+        _running["save"] = True
+    elif what == "axis":
+        if kw["axis"] == _running["axis"]:
+            return {"FINISHED"}
         _running["axis"] = kw["axis"]
         if _running["mode"] == "ROTATE":  # start over on the new axis (Rafael, 2026-11-22)
             _running["reset"] = True
@@ -365,15 +385,10 @@ def scale_step():
         return 0.01
 
 
-class CONTROLSURFACE_OT_grab(bpy.types.Operator):
-    bl_idname = "control_surface.grab"
-    bl_label = "Grab / Scale / Rotate (control surface)"
-    bl_description = ("Move, scale or rotate the selected objects (Edit Mode: the selected vertices) "
-                      "with the mouse and the controller")
-    bl_options = {"REGISTER", "UNDO", "BLOCKING"}
-
-    mode: bpy.props.EnumProperty(items=[(m, m.title(), "") for m in ("MOVE", "SCALE", "ROTATE")])
-    axis: bpy.props.EnumProperty(items=[(a, a, "") for a in ("FREE", "X", "Y", "Z", "NORMAL")])
+class _Grab:
+    """The modal grab shared by both operators (a mixin: subclassing a registered
+    Operator breaks Blender's class lookup, "unable to get Python class for RNA struct")."""
+    target = "SELECTION"  # what moves: the selection, or the 3D cursor (CONTROLSURFACE_OT_grab_cursor)
 
     @classmethod
     def poll(cls, context):
@@ -391,8 +406,15 @@ class CONTROLSURFACE_OT_grab(bpy.types.Operator):
             self.report({"WARNING"}, "a grab is already running")
             return {"CANCELLED"}
         context.view_layer.update()  # matrix_world current after a grab that just ended
-        self.edit = context.mode == "EDIT_MESH"
-        if self.edit:
+        self.cursor = self.target == "CURSOR"
+        if self.cursor and self.mode != "MOVE":
+            self.report({"WARNING"}, "the 3D cursor only moves")
+            return {"CANCELLED"}
+        self.edit = context.mode == "EDIT_MESH" and not self.cursor
+        self.meshes = []
+        if self.cursor:
+            self.objs = []
+        elif self.edit:
             self.meshes = _edit_selection()
             if not self.meshes:
                 self.report({"WARNING"}, "select some vertices first")
@@ -402,7 +424,7 @@ class CONTROLSURFACE_OT_grab(bpy.types.Operator):
             self.objs = list(context.selected_objects)
         self._take_start()
         self.normal = self._mean_normal() if self.edit else Vector((0, 0, 1))
-        self.orig = (self.start, self.vstart)  # what Esc restores, even after a rebase
+        self.saved = self._snapshot()  # what OUT / Esc put back: the start, then the last SYNC (task 56)
         self.pivot = self._pivot()
         self.region, self.rv3d = context.region, context.region_data
         # The mouse start is its first real move: invoked from the controller's
@@ -417,7 +439,7 @@ class CONTROLSURFACE_OT_grab(bpy.types.Operator):
         self._hit_kind = None
         _marker_show(True)
         self.shared = _running = {"axis": self.axis, "mode": self.mode, "pushes": [], "end": None,
-                                  "rebase": False}
+                                  "rebase": False, "target": self.target}
         self.timer = context.window_manager.event_timer_add(TIMER_S, window=context.window)
         context.window_manager.modal_handler_add(self)
         return {"RUNNING_MODAL"}
@@ -439,11 +461,32 @@ class CONTROLSURFACE_OT_grab(bpy.types.Operator):
         return n.normalized() if n.length > 1e-9 else Vector((0, 0, 1))
 
     def _take_start(self):
-        """Objects: origin, scale, matrix. Edit Mode: each selected vertex's world position."""
+        """Objects: origin, scale, matrix. Edit Mode: each selected vertex's world position.
+        Cursor: its location. The base the mouse and the pushes add to."""
         self.start = {o.name: (o.matrix_world.translation.copy(), o.scale.copy(), o.matrix_world.copy())
                       for o in self.objs}
         self.vstart = ([[o.matrix_world @ v.co for v in verts] for o, _, verts in self.meshes]
                        if self.edit else [])
+        self.cstart = bpy.context.scene.cursor.location.copy() if self.cursor else None
+
+    def _snapshot(self):
+        """The recorded state (task 56): the start, then each SYNC (`request("save")`)."""
+        return {"objs": {o.name: o.matrix_world.copy() for o in self.objs},
+                "verts": [list(ws) for ws in self.vstart] if self.edit else [],
+                "cursor": self.cstart.copy() if self.cursor else None}
+
+    def _restore(self, rec):
+        """Put a recorded state back (OUT / Esc, a rotation's axis change)."""
+        for o in self.objs:
+            o.matrix_world = rec["objs"][o.name]
+        if self.edit:
+            for (o, bm, verts), ws in zip(self.meshes, rec["verts"]):
+                inv = o.matrix_world.inverted()
+                for v, w in zip(verts, ws):
+                    v.co = inv @ w
+                bmesh.update_edit_mesh(o.data, loop_triangles=False, destructive=False)
+        if self.cursor:
+            bpy.context.scene.cursor.location = rec["cursor"]
 
     def _pivot(self):
         """The cage point (scale/rotate with the cage on), else the median of the
@@ -452,6 +495,8 @@ class CONTROLSURFACE_OT_grab(bpy.types.Operator):
             p = cage_point()
             if p is not None:
                 return p
+        if self.cursor:
+            return self.cstart.copy()
         if self.edit:
             pts = [w for ws in self.vstart for w in ws]
             return sum(pts, Vector()) / len(pts)
@@ -465,33 +510,35 @@ class CONTROLSURFACE_OT_grab(bpy.types.Operator):
                 v.co = inv @ world_of(w0)
             bmesh.update_edit_mesh(o.data, loop_triangles=False, destructive=False)
 
-    def _reset_to_start(self):
-        """A rotation's axis changed: undo what was turned so far and start the new
-        axis from 0° (the 90° mode stays on and re-aligns to the new axis)."""
-        self.start, self.vstart = self.orig
-        for o in self.objs:
-            o.matrix_world = self.start[o.name][2]
-        if self.edit:
-            self._set_verts(lambda w0: w0)
-        self.mouse0 = self.mouse
-        self.push_angle = 0.0
-        self.shared.pop("tips", None)
-        self.shared["tip_acc"] = 0.0
-        if self.snap is not None:
-            self.snap = None
-            self._snap_to_grid()
-
-    def _rebase(self, context):
-        """Go on from where the objects/vertices are now, around the current pivot."""
+    def _go_on_from_here(self, context):
+        """The base becomes where things are now: the mouse and the pushes start
+        over, and the 90° mode (if on) counts from here."""
         context.view_layer.update()
         self._take_start()
         self.pivot = self._pivot()
         self.mouse0 = self.mouse
         self.push_move, self.push_scale, self.push_angle = Vector(), 1.0, 0.0
-        if self.snap is not None:  # 90° mode goes on on the new axis, aligned to it
-            self.snap = None
-            self._snap_to_grid()
+        self.shared.pop("tips", None)
+        self.shared["tip_acc"] = 0.0
+        if self.snap is not None:
+            self.snap = 0.0
+
+    def _reset_to_saved(self, context):
+        """A rotation's axis changed: back to the recorded state (the start or
+        the last SYNC), and the new axis starts from 0° there (Rafael 2026-11-22,
+        task 56: the recorded state, not the start)."""
+        self._restore(self.saved)
+        self._go_on_from_here(context)
+
+    def _rebase(self, context):
+        """The cage point changed: go on from where the objects/vertices are now."""
+        self._go_on_from_here(context)
         self.shared["rebase"] = False
+
+    def _save(self, context):
+        """SYNC (task 56): record where things are now; the grab goes on from here."""
+        self._go_on_from_here(context)
+        self.saved = self._snapshot()
 
     def _mouse(self, event):
         return Vector((event.mouse_x - self.region.x, event.mouse_y - self.region.y))
@@ -524,7 +571,9 @@ class CONTROLSURFACE_OT_grab(bpy.types.Operator):
 
     def _snap_points(self):
         """The selection's points at the start: vertices (Edit Mode), else the
-        origins and the corners of each object's box."""
+        origins and the corners of each object's box; the cursor itself."""
+        if self.cursor:
+            return [self.cstart.copy()]
         if self.edit:
             return [w for ws in self.vstart for w in ws]
         pts = []
@@ -598,6 +647,8 @@ class CONTROLSURFACE_OT_grab(bpy.types.Operator):
                 self._set_verts(lambda w0: w0 + d)
             for o in self.objs:
                 self._set_world_location(o, self.start[o.name][0] + d)
+            if self.cursor:
+                bpy.context.scene.cursor.location = self.cstart + d
         elif mode == "SCALE":
             f = self.push_scale
             c = self._pivot_2d()
@@ -663,82 +714,98 @@ class CONTROLSURFACE_OT_grab(bpy.types.Operator):
                 self.push_move += (self.rv3d.view_rotation @ v) * amount
         self.shared["pushes"].clear()
 
-    def _rotation_angle(self):
-        """The rotation's total angle now (pushes + mouse), as _apply computes it."""
-        angle = self.push_angle
-        c = self._pivot_2d()
-        if self.mouse0 is not None and c is not None and min((self.mouse0 - c).length, (self.mouse - c).length) > 1:
-            toward_viewer = self.rv3d.view_rotation @ Vector((0, 0, 1))
-            rot_axis = toward_viewer if self.shared["axis"] == "FREE" else self._axis_vec(self.shared["axis"])
-            a = math.atan2(*(self.mouse - c).yx) - math.atan2(*(self.mouse0 - c).yx)
-            angle += a if rot_axis.dot(toward_viewer) >= 0 else -a
-        return angle
-
-    def _start_angle_on_axis(self):
-        """The rotation the objects already have on the current global axis
-        (the first object's world Euler), so the 90° mode lands on 0/90/180/270
-        in absolute terms. Edit Mode and the free axis have no such reference: 0."""
-        axis = self.shared["axis"]
-        if self.edit or axis in ("FREE", "NORMAL") or not self.objs:
-            return 0.0
-        return self.start[self.objs[0].name][2].to_euler("XYZ")["XYZ".index(axis)]
-
-    def _snap_to_grid(self):
-        """Turn the 90° mode on (or re-align it after an axis change): the
-        angle to the nearest absolute multiple of 90°."""
-        quarter = math.pi / 2
-        a0 = self._start_angle_on_axis()
-        self.snap = round((a0 + self._rotation_angle()) / quarter) * quarter - a0
-
-    def _take_tips(self):
-        """90° mode: on entering it, snap to the nearest multiple of 90°; then
-        every tip turns exactly ±90°."""
-        if not self.shared.get("snap") or self.shared["mode"] != "ROTATE":
+    def _take_tips(self, context):
+        """90° mode (task 56: relative): on entering it, the rotation goes back to
+        its base (the start or the last SYNC) — 0° — and every tip turns exactly
+        ±90° from there; leaving it (the number's 3rd press) goes on freely from
+        where it is."""
+        if self.shared["mode"] != "ROTATE":
+            return
+        if not self.shared.get("snap"):
+            if self.snap is not None:
+                self.snap = None
+                self._go_on_from_here(context)
             return
         if self.snap is None:
-            self._snap_to_grid()
+            self.snap = 0.0
         n = self.shared.pop("tips", 0)
         self.snap += n * math.pi / 2
 
-    def _end(self, context, confirm):
+    def _end(self, context, how):
+        """confirm: stays where it is (another tool took over); abandon (OUT,
+        right click, Esc): back to the recorded state, and the deck's tool off."""
         global _running
         context.window_manager.event_timer_remove(self.timer)
         _marker_show(False)
-        if not confirm:
-            self.start, self.vstart = self.orig
-            for o in self.objs:
-                o.matrix_world = self.start[o.name][2]
-            if self.edit:
-                self._set_verts(lambda w0: w0)
+        if how != "confirm":
+            self._restore(self.saved)
         if _running is self.shared:
             _running = None
+        if how != "confirm" and not self.cursor:
+            end_tools()
         for area in context.window.screen.areas:
             area.tag_redraw()
-        return {"FINISHED"} if confirm else {"CANCELLED"}
+        return {"FINISHED"}
 
     def modal(self, context, event):
         if self.shared["end"]:  # ended by the controller
-            return self._end(context, self.shared["end"] == "confirm")
+            return self._end(context, self.shared["end"])
         if event.type == "MOUSEMOVE":
             self.mouse = self._mouse(event)
             if self.mouse0 is None:
                 self.mouse0 = self.mouse
         elif event.type in {"LEFTMOUSE", "RET", "NUMPAD_ENTER"} and event.value == "PRESS":
-            return self._end(context, True)
+            self.shared["save"] = True  # like SYNC (task 56)
         elif event.type in {"RIGHTMOUSE", "ESC"} and event.value == "PRESS":
-            return self._end(context, False)
+            return self._end(context, "abandon")  # like OUT
         elif event.type in {"MIDDLEMOUSE", "WHEELUPMOUSE", "WHEELDOWNMOUSE"}:
             return {"PASS_THROUGH"}  # navigate the view while grabbing
+        if self.shared.pop("save", False):
+            # SYNC records where things were when it was pressed: before the
+            # pushes that came in the same tick (seen in the windowed check).
+            self._apply()
+            self._save(context)
         if self.shared.pop("reset", False):
-            self._reset_to_start()
+            self._reset_to_saved(context)
         if self.shared["rebase"]:
             self._rebase(context)
         self._take_pushes()
-        self._take_tips()
+        self._take_tips(context)
         self._apply()
         if context.area:
             context.area.tag_redraw()
         return {"RUNNING_MODAL"}
 
 
-CLASSES = (CONTROLSURFACE_OT_grab,)
+_MODES = [(m, m.title(), "") for m in ("MOVE", "SCALE", "ROTATE")]
+_AXES = [(a, a, "") for a in ("FREE", "X", "Y", "Z", "NORMAL")]
+
+
+class CONTROLSURFACE_OT_grab(_Grab, bpy.types.Operator):
+    bl_idname = "control_surface.grab"
+    bl_label = "Grab / Scale / Rotate (control surface)"
+    bl_description = ("Move, scale or rotate the selected objects (Edit Mode: the selected vertices) "
+                      "with the mouse and the controller")
+    bl_options = {"REGISTER", "UNDO", "BLOCKING"}
+
+    mode: bpy.props.EnumProperty(items=_MODES)
+    axis: bpy.props.EnumProperty(items=_AXES)
+
+
+class CONTROLSURFACE_OT_grab_cursor(_Grab, bpy.types.Operator):
+    """The same grab for the 3D cursor (deck A 1-4, task 56): MOVE only."""
+    bl_idname = "control_surface.grab_cursor"
+    bl_label = "Move the 3D cursor (control surface)"
+    bl_description = "Move the 3D cursor with the mouse and the controller"
+    bl_options = {"REGISTER", "UNDO", "BLOCKING"}
+    target = "CURSOR"
+
+    mode: bpy.props.EnumProperty(items=_MODES)
+    axis: bpy.props.EnumProperty(items=_AXES)
+
+    @classmethod
+    def poll(cls, context):
+        return context.region_data is not None
+
+
+CLASSES = (CONTROLSURFACE_OT_grab, CONTROLSURFACE_OT_grab_cursor)

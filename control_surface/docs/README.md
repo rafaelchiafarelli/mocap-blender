@@ -1,7 +1,7 @@
 # control_surface — documentation
 
 The add-on turns a MIDI controller (the DJ-Tech 4-Mix) into part of
-Blender's interface. Version 0.1.59, 2026-11-22.
+Blender's interface. Version 0.1.60, 2026-11-28.
 
 | Page | For | Content |
 |---|---|---|

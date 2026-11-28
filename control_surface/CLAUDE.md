@@ -7,7 +7,7 @@ actions, and LEDs show Blender's state, whoever changed it. Plan:
 
 **Entry points:**
 - In Blender: the **DJ-Tech** tab in the 3D View sidebar (N panel), with
-  Connect / Disconnect (`blender_glue.py:932`).
+  Connect / Disconnect (`blender_glue.py:965`).
 - `register()` / `unregister()` in `__init__.py`.
 - Pure Python: `Profile.load` (`profile.py:73`), `Mapping.load`
   (`engine.py:66`), `Engine` (`engine.py:137`).
@@ -131,17 +131,30 @@ Blender state → LED messages to the controller.
   `_snap_hit()` (`snap.Targets` built on first use), projected on the
   axis; a scale takes the factor that brings the nearest selection point
   onto it; rotation keeps its 90° mode)
-  (`control_surface.grab`, tasks 18–20) and the deck's tool state: follows the mouse like G/S (the start is the first real mouse
+  (`control_surface.grab`, tasks 18–20; both operators share the mixin
+  `_Grab`, since subclassing a registered Operator broke Blender's class
+  lookup, "unable to get Python class for RNA struct", task 56) and the deck's tool state: follows the mouse like G/S (the start is the first real mouse
   move, since an invoke from the timer may carry a stale position), adds the
-  controller's pushes, ends on click/Enter/right click/Esc or
-  `request("confirm")`, which detaches the grab at once so another can start
-  right away. Rotation: the mouse's angle around the pivot (free: the view
+  controller's pushes. **Recorded state** (task 56): `_snapshot` at the
+  start; `request("save")` (SYNC; left click/Enter) applies, records
+  (`_save`) and goes on from there (`_go_on_from_here`: base, mouse and
+  pushes start over) — handled first in the tick, so pushes that came with
+  it do not count; `request("abandon")` (OUT; right click/Esc) puts the
+  record back (`_restore`) and ends, and for the selection also calls
+  `end_tools` (the tool off); `request("confirm")` (another tool takes
+  over) ends where it is; confirm/abandon detach the grab at once so another
+  can start right away; `request("axis")` ignores the axis already running.
+  **3D cursor target** (task 56): `CONTROLSURFACE_OT_grab_cursor`
+  (`control_surface.grab_cursor`, `target` CURSOR, MOVE only, polls only on
+  a 3D View) moves `scene.cursor.location` (`cstart` + the move; snapping
+  with the cursor as the only snap point; nothing excluded). Rotation: the mouse's angle around the pivot (free: the view
   axis). Mesh Edit Mode (task 27): the targets are the selected vertices of
   `objects_in_mode_unique_data` through `bmesh` (`_edit_selection`,
   `_set_verts`), pivot their median, the cage their box; Esc restores the
-  start even after a cage rebase (`self.orig`). Places objects through `location` (parent-aware),
+  record even after a cage rebase (`self.saved`). Places objects through `location` (parent-aware),
   not `matrix_world`, which is stale right after a scale change. `state()`
-  feeds the `grabbing`/`grab_axis` states.
+  (axis, mode, target) feeds the `grabbing`/`grab_axis` states (selection)
+  and `cursor_grabbing`/`cursor_axis` (cursor).
 - `add_menu.py` — the Add menu on deck A (task 26): `read_menu` calls the
   Blender menu classes' `draw()` with a recording fake layout (`_Recorder`:
   `operator`, `menu`, `operator_enum`, `operator_menu_enum`; the menu
@@ -310,13 +323,13 @@ Blender state → LED messages to the controller.
   callback on a WinMM thread) and `MidiOut` (`winmm.py:125`). Short messages
   only.
 - `blender_glue.py` — the Blender side:
-  - **`Session`** (`blender_glue.py:787`) loads mapping + profile, validates
+  - **`Session`** (`blender_glue.py:820`) loads mapping + profile, validates
     the mapping against `STATES` and `ACTIONS`, finds and opens the ports by
     `port_name_contains`, builds the `Engine`, and starts the intro unless
-    `intro=False` (`blender_glue.py:831`).
+    `intro=False` (`blender_glue.py:864`).
   - **The timer:** a `bpy.app.timers` tick every 20 ms
     (`blender_glue.py:25`) drains the input queue and updates the LEDs.
-  - **`STATES`** (`blender_glue.py:75`):
+  - **`STATES`** (`blender_glue.py:93`):
     - `object_mode` (`blender_glue.py:29`);
     - `view_perspective` (`blender_glue.py:39`): `PERSP` / `ORTHO` /
       `CAMERA` of the first 3D View, or `NONE`;
@@ -325,11 +338,11 @@ Blender state → LED messages to the controller.
       (also `NONE` in camera view);
     - `orbit_selection`: Preferences → Navigation → Orbit Around
       Selection (`True`/`False`).
-  - **`ACTIONS`** (`blender_glue.py:644`):
-    - `camera_move(x, y, forward)` (`blender_glue.py:104`) moves the scene
+  - **`ACTIONS`** (`blender_glue.py:674`):
+    - `camera_move(x, y, forward)` (`blender_glue.py:124`) moves the scene
       camera in metres along its own right/up axes and its view direction (a
       dolly; the lens is not touched);
-    - `view_move(x, y)` (`blender_glue.py:115`) moves the first 3D View's
+    - `view_move(x, y)` (`blender_glue.py:135`) moves the first 3D View's
       centre in metres along the view's right/up (the same directions as
       `view_pan` PANRIGHT/PANUP);
     - `view_projection(type)` sets the first 3D View to `ORTHO`/`PERSP`
@@ -344,16 +357,23 @@ Blender state → LED messages to the controller.
       last known mouse position (`event.mouse_x/y`), finds the 3D View
       region under it and runs Blender's `view3d.cursor3d` (Shift + right
       click: surface projection) there; elsewhere a warning, `CANCELLED`;
-    - `cursor_axis_toggle(axis)` / `cursor_move(amount)` (task 43): the
-      left platter moves `scene.cursor.location` along the chosen global
-      axis; module state `_cursor_axis`; with grid snapping the platter
-      moves an unsnapped coordinate (`_cursor_free`, reset when the cursor
-      was moved by something else) and the cursor shows it rounded to
-      `grid_size()` (task 50; task 45 rounded to the step); `cursor_to_mouse`
-      with geometry snapping moves the cursor onto `snap.Targets.find` under
-      the mouse;
-    - `cursor_done()` (task 55, SYNC L/A): the cursor axis and the vertex
-      pick off; state `cursor_moving` (either on);
+      (unbound since task 56; with geometry snapping it moves the cursor
+      onto `snap.Targets.find` under the mouse);
+    - `cursor_grab_start(axis)` (task 56, deck A 1–4; replaces task 43's
+      `cursor_axis_toggle`/`cursor_move`): confirms a running grab, ends
+      the vertex pick and invokes `control_surface.grab_cursor` FREE/X/Y/Z;
+      `cursor_save()` (SYNC L/A): the cursor grab's `request("save")`, or
+      the pick records the cursor (`_pick["saved"]`); `cursor_out()` (OUT
+      L/A): the grab's `request("abandon")`, or the pick puts the cursor
+      back at its record and ends; `_cursor_grab_end()` (deck A's CUP / CUE
+      / PLAY/PAUSE and IN, through `on_event`) confirms the cursor grab
+      where it is. States `cursor_grabbing`, `cursor_axis` (its axis, else
+      NONE), `cursor_moving` (the cursor grab or the pick);
+    - deck C (task 56): `tool_out()` (OUT L/C) abandons a running grab of
+      the selection and `grab.end_tools()`; state `tool_on` (that grab, or
+      scale/rotate armed); `grab_save` → `request("save")`,
+      `rotate_snap_off` → `grab.rotate_snap_off`; `grabbing` / `grab_axis`
+      are the selection's grab only (`_grab_of`);
     - `snap_cycle()` (task 45) → `snap.cycle()`; state `snap_mode`;
       `step_value()` gives the `step` scale to `grab.scale_step`;
     - `grid_set(value)` (task 50, S2 VOL): `grid_sizes.pick` with the
@@ -366,7 +386,7 @@ Blender state → LED messages to the controller.
     - `orbit_selection_toggle()` flips Orbit Around Selection. Actions, not
       `wm.context_set_enum`/`wm.context_toggle`: those return
       `{'CANCELLED'}` for non-undo data and would show as an error.
-  - **`run_operator()`** (`blender_glue.py:719`) runs an operator with a
+  - **`run_operator()`** (`blender_glue.py:752`) runs an operator with a
     3D View context override and the `call` execution context; `undo=True`
     passes bpy.ops' undo flag, with the window but no area in the context
     (task 52; a registered operator lays out Blender's Adjust Last Operation
@@ -377,7 +397,7 @@ Blender state → LED messages to the controller.
     the other bindings make no undo step, bug
     `initiatives/bugs/epics/control-surface/tasks/1-controller-operators-make-no-undo-step.md`).
   - **Operators and panel:** the panel also shows the layer states
-    (`blender_glue.py:987`), the scales in cm (`blender_glue.py:993`) and
+    (`blender_glue.py:1020`), the scales in cm (`blender_glue.py:1026`) and
     the viewport grid.
 - `devices/dj_tech_4mix.json` — DJ-Tech 4-Mix profile: 170 controls
   (125 buttons, 30 absolute CCs, 9 relative controls, 4 lights, 2 meters),
@@ -425,15 +445,19 @@ Blender state → LED messages to the controller.
     OUT → `props_out_down`/`props_out_up` (short: close, long: close),
     SYNC → `props_close`; IN lit (blinking while editing), OUT blinking. The
     deck B controls drive the same level.
-  - **Deck A, 3D cursor** (task 43; task 54: 1–4 have `when` add_menu and
-    add_config false, and deck A's IN — `on_event` — turns the axis and the
-    vertex pick off, so the Add menu interrupts the cursor): 1 →
-    `cursor_to_mouse` (flash 1 s);
-    2/3/4 → `cursor_axis_toggle` X/Y/Z (state `cursor_axis`, that button's
-    LED on; deck A's CUP, CUE, PLAY/PAUSE, with or without SHIFT, turn it
-    off — `blender_glue.on_event`, `AXIS_OFF_KEYS`, task 51); the left platter (after the Add menu's bindings) →
-    `cursor_move` ±1 × `step` along that global axis (nothing while
-    `cursor_axis` is NONE).
+  - **Deck A, 3D cursor** (task 43; task 56: moved like deck C moves an
+    object; task 54: 1–4 have `when` add_menu and add_config false, and
+    deck A's IN — `on_event` — ends the cursor grab and the vertex pick, so
+    the Add menu interrupts the cursor): 1/2/3/4 → `cursor_grab_start`
+    FREE/X/Y/Z (the mouse in the view plane or along the axis, plus the
+    platter); during the grab (`when` cursor_grabbing, placed first)
+    another number → `grab_axis`, the same one nothing; that button's LED
+    on while `cursor_axis` is its axis (1: FREE); deck A's CUP, CUE,
+    PLAY/PAUSE, with or without SHIFT, end it where it is
+    (`blender_glue.on_event`, `AXIS_OFF_KEYS`, task 51); the left platter
+    (after the Add menu's and the pick's bindings) → `grab_push` ±1 ×
+    `step`; SYNC L/A → `cursor_save`, OUT L/A → `cursor_out` (both `when`
+    cursor_moving; OUT blinks 200/200 ms while it is true).
   - **VINYL MODE by side, not by deck** (task 46, Rafael 2026-11-22: the
     button sits apart from the deck buttons): left (L/A, L/C) →
     `snap_cycle` in every mode (task 45), LED on for `snap_mode` grid,
@@ -450,7 +474,9 @@ Blender state → LED messages to the controller.
     ordered by `tour.vertex_tour` from the cursor; state `cursor_pick`, CUP
     blinks); the left platter → `cursor_pick_step` (one vertex per
     `PULSES_PER_VERTEX` ≈ 14 pulses, wrapping; placed before `cursor_move`);
-    CUP again ends it, the cursor stays.
+    SYNC records the vertex, OUT puts the cursor back at the record (the
+    vertex it started from, or the last SYNC) and ends the pick; CUP during
+    the pick does nothing (task 56; before, CUP ended it).
   - **Deck A, Snap menu** (task 44; Blender's Shift+S operators, run in
     the 3D View, `flash_ms` 1000): SYNC → `view3d.snap_cursor_to_selected`,
     CUP → `snap_cursor_to_active`, CUE → `snap_cursor_to_grid`, PLAY/PAUSE
@@ -462,7 +488,8 @@ Blender state → LED messages to the controller.
   - **Deck C in Edit Mode** (task 32; bindings with `when` object_mode EDIT
     placed first): CUP → `extrude_start` (`mesh.extrude_region`, then the
     grab on axis `NORMAL`, the selection's mean world normal; CUP again →
-    `grab_confirm`); CUE → `adjust_start` `mesh.inset` (thickness); PLAY →
+    `grab_confirm`, the only button that still confirms; OUT goes back to
+    the record, leaving the extruded geometry in place); CUE → `adjust_start` `mesh.inset` (thickness); PLAY →
     `adjust_start` `mesh.bevel` (offset; SHIFT + platter segments); SHIFT +
     CUP → `loopcut_start` (`mesh.loopcut` on the active/first selected
     edge; number_cuts); the same button again → `adjust_end`; SHIFT + CUE →
@@ -500,18 +527,18 @@ Blender state → LED messages to the controller.
     camera view moved to CUE D in task 43).
   - **Deck C** (task 18; the right platter and decks A, B, D are free).
     One platter step = `step` metres per message, whatever the speed:
-    - **SYNC confirms** (task 55): with `grabbing` true, SYNC L/C →
-      `grab_confirm` (before `sync_cycle`; its LED on while grabbing): a
-      rotation's 2nd number press enters the 90° mode, so a free angle had
-      no way to be kept (Rafael 2026-11-24). On deck A, SYNC L/A with
-      `cursor_moving` (axis or vertex pick) → `cursor_done` (both off, the
-      cursor stays; LED on while it moves), after the Add menu / settings
-      SYNC bindings and before the Snap menu's;
+    - **SYNC records, OUT leaves** (task 56, replacing task 55's SYNC =
+      confirm; Rafael 2026-11-28): with `grabbing` true, SYNC L/C →
+      `grab_save` (before `sync_cycle`; its LED on while grabbing): the
+      grab goes on from the recorded position; OUT L/C with `tool_on` →
+      `tool_out` (before the delete bindings; OUT blinks 200/200 ms while
+      `tool_on`): back to the record (the start, or the last SYNC), the
+      tool off. No number confirms any more;
     - **one tool at a time** (task 20, `grab.py`): SYNC (`sync_cycle`,
       state `sync_mode` off/on/blink), move (`move_start`), scale (RE,
       `tool_toggle` SCALE) and rotate (IN, `tool_toggle` ROTATE). Turning
       one on calls `grab.end_tools`: the others off, a running grab
-      confirmed. Scale/rotate stay armed after their grab (`scale_mode` /
+      confirmed where it is (also a cursor grab of deck A). Scale/rotate stay armed after their grab (`scale_mode` /
       `rotate_mode`: `RUNNING` and `ARMED` LED on, blinking while the cage is on — Rafael 2026-11-21 — `OFF`) until the
       selection changes;
     - **cage** (task 21): RE/IN cycle tool on → + cage
@@ -520,25 +547,27 @@ Blender state → LED messages to the controller.
       bounding box (`_cage_points`: centre, faces, edges, corners), drawn
       by a `SpaceView3D` draw handler; SHIFT + left platter → `cage_step` (one point per ~14 pulses: one turn = 27 points)
       (state `cage`); a change during a grab rebases it (`_rebase`);
-    - **tip over** (tasks 29–31): in a rotation, the 2nd press of the
+    - **tip over** (tasks 29–31, 56): in a rotation, the 2nd press of the
       running axis's button → `rotate_snap_on` (state `grab_snap`, the
-      number's LED blinks). In the 90° mode the mouse is ignored, the angle
-      snaps to the nearest absolute multiple of 90° on that global axis (the
-      first object's world Euler; Edit Mode and the free axis: relative to
-      the start; `_snap_to_grid`), and the left platter → `rotate_tip`:
-      every `PULSES_PER_TIP` (a quarter platter turn) exactly ±90°. Another
-      number changes the axis keeping the 90° mode; a rotation's axis
-      change undoes the turn so far (`_reset_to_start`, Rafael 2026-11-22;
-      task 31 had kept it). The 3rd press
-      confirms. (Task 29 used SHIFT + platter, found confusing; task 30
-      counted from the start and let the mouse add drift.)
+      number's LED blinks). In the 90° mode the mouse is ignored and the
+      rotation goes back to its base — the start, or the last SYNC — at 0°
+      (task 56, Rafael 2026-11-28: IN, 2, 2 leaves the object where it was;
+      tasks 30–31 snapped to the nearest absolute multiple of 90°); the left
+      platter → `rotate_tip`: every `PULSES_PER_TIP` (a quarter platter
+      turn) exactly ±90° from there (`_take_tips`). Another number changes
+      the axis keeping the 90° mode; a rotation's axis change goes back to
+      the record (`_reset_to_saved`; Rafael 2026-11-22, task 31 had kept
+      the turn). The 3rd press → `rotate_snap_off`: out of the 90° mode,
+      the rotation goes on freely from where it is. (Task 29 used SHIFT +
+      platter, found confusing.)
     - left platter: during a grab → `grab_push` (move: along the axis, free
       = view right; scale ×(1 ± step); rotate ± step × 100 degrees); SYNC
       on → up/down, blinking → right/left (`camera_move` in camera view,
       else `view_move`); SYNC off → nothing;
-    - buttons 1–4 → free/X/Y/Z: the running axis's button → `grab_confirm`;
-      during a grab → `grab_axis`; scale/rotate armed → `grab_start` of it;
-      else `move_start`; each LED is on while `grab_axis` is its axis.
+    - buttons 1–4 → free/X/Y/Z: in a rotation, the running axis's button →
+      `rotate_snap_on` / `rotate_snap_off`; during a grab → `grab_axis` (the
+      same axis: nothing); scale/rotate armed → `grab_start` of it; else
+      `move_start`; each LED is on while `grab_axis` is its axis.
 - `tools/` — hardware test scripts, run in the pinned Blender with the add-on
   disconnected (usage at the top of each):
   - `probe_echo.py` echoes every message back to the controller and logs it
@@ -582,7 +611,7 @@ Blender state → LED messages to the controller.
 
 - **Threads:** WinMM calls `MidiIn`'s callback on its own thread. The callback
   only puts the message on a queue. `bpy` is touched only from the timer, on
-  the main thread (`blender_glue.py:866`).
+  the main thread (`blender_glue.py:899`).
 - **First match wins:** for one control event only one binding runs, so a
   binding with a `when` placed before one without acts as "if … otherwise"
   (e.g. CUE C: in Right view go Left, otherwise go Right).
@@ -618,7 +647,7 @@ Blender state → LED messages to the controller.
   knob gates followed, no binding runs, nothing is sent; on return every LED
   is resent. Injected ports (tests) are always active.
 - **Exclusive ports** (older Windows MIDI stack): a Windows MIDI port opens in one program at a time.
-  Disconnect (or disabling the add-on, `blender_glue.py:1008`) releases it.
+  Disconnect (or disabling the add-on, `blender_glue.py:1041`) releases it.
   While another program holds it, Connect reports "port in use".
 - **`bpy.ops` from the timer makes no undo step** and does not register the
   operator (no Adjust Last Operation panel) unless called with its undo

@@ -24,12 +24,7 @@ def go(tag):
     def f():
         r = blender_glue.cursor_to_mouse(); log.append([tag, sorted(r), loc()])
     return f
-def axis():
-    blender_glue.cursor_axis_toggle("Z"); blender_glue.cursor_move(0.05); blender_glue.cursor_move(0.05)
-    log.append(["Z +0.1", blender_glue.read_state("cursor_axis"), loc()])
-    blender_glue.cursor_axis_toggle("Z"); blender_glue.cursor_move(1.0)
-    log.append(["Z off, move ignored", blender_glue.read_state("cursor_axis"), loc()])
-seq = [s0, at(0.45, 0.5), go("mouse at the centre (on the cube)"), at(0.25, 0.3), go("mouse up-left (empty space)"), axis]
+seq = [s0, at(0.45, 0.5), go("mouse at the centre (on the cube)"), at(0.25, 0.3), go("mouse up-left (empty space)")]
 def run():
     if not seq:
         json.dump(log, open(os.path.join(out, "cursor.json"), "w")); bpy.ops.wm.quit_blender(); return None

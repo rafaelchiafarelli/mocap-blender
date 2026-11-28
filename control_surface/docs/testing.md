@@ -4,7 +4,7 @@ Three levels, from cheapest to the hardware.
 
 ## 1. pytest (every commit)
 
-From the `mocap-blender` root: `pytest -q` (172 tests + 1 skipped without numpy, 2026-11-22, ~1 s).
+From the `mocap-blender` root: `pytest -q` (175 tests + 1 skipped without numpy, 2026-11-28, ~1.5 s).
 
 | File | What |
 |---|---|
@@ -42,18 +42,18 @@ cd control_surface/tests/windowed
 | `check_menu_window.py` | the 4-Mix window opens with the menu, resizes per level, row clicks, closes; screenshots |
 | `check_click_outside.py` | hover keeps it open, click inside keeps it, quick and normal clicks outside close it |
 | `check_other_program_in_front.py` | with Notepad in front: the window shows on top and stays; a click on Notepad closes it |
-| `check_cursor_to_mouse.py` | 3D cursor to the mouse (surface / empty space), axis platter, axis off |
+| `check_cursor_to_mouse.py` | 3D cursor to the mouse (surface / empty space); the action is unbound since task 56 |
 | `check_snap_menu.py` | the eight Shift+S operators |
 | `check_snapping.py` | snap cycle; grid move and scale; geometry move onto a vertex; cursor onto a vertex |
 | `check_snapping_edit_mode.py` | geometry snapping of a vertex in Edit Mode |
 | `check_snap_sweep.py` | geometry snapping while the mouse sweeps a plane and another cube: rests on the plane, grabs vertex/edge, no corner swapping; marker screenshots |
-| `check_grid_s2_vol.py` | S2 VOL values → every 3D View's grid scale; jitter at a boundary keeps it; the grid move lands on it (real mouse); the deck A cursor walk crosses a 50 cm grid with 1 cm steps; screenshot with the note |
+| `check_grid_s2_vol.py` | S2 VOL values → every 3D View's grid scale; jitter at a boundary keeps it; the grid move lands on it (real mouse); the deck A cursor grab (task 56) lands on a 50 cm grid after 30 × 1 cm pushes, OUT puts it back, free without snapping; screenshot with the note |
 | `check_add_config.py` | a 2nd add after the 1st was changed opens with its own values and stays where it was added after a change (0.1.57); task 52: after an add like Shift+A (its panel laid out), deck A's add is Blender's last operator and that panel reads its name; the settings level opens; IN/platter/IN rebuilds the cylinder (not a duplicate) and the registered operator gets the value; a field set directly rebuilds; OUT closes; Edit Mode add + resize; a real Ctrl+Z with the settings open ends them cleanly |
 | `check_add_from_menu.py` | the real deck A path: IN opens the Add menu (4-Mix window), Mesh › Circle / Cube / Circle picked with IN (the window closes, the object is added, its settings open); crashed in 0.1.54 |
 | `check_all_bindings.py` | validation round: every binding (see above) |
 | `check_all_add_items.py` | validation round: every Add menu item (see above) |
-| `check_sync_confirms.py` | task 55: SYNC confirms a free rotation (7°, not snapped, tool armed), a scale and a move on deck C; without a grab it cycles the view's SYNC; on deck A it ends the axis and the vertex pick, the cursor kept |
-| `check_delete_and_vertex_pick.py` | task 54: deck A's IN turns the cursor axis and the vertex pick off, 3 does nothing with the Add menu open; through a Session with fake ports: delete expires after 5 s, another key disarms, arm on A / delete on D; CUP vertex pick walks the cube's corners; task 51: the second CUP counts only while CUP is lit (Object Mode), deck A CUP/CUE/PLAY/SHIFT+CUP turn the axis off, SYNC keeps it |
+| `check_sync_saves_out_abandons.py` | task 56 (replaces task 55's `check_sync_confirms.py`), platter only: IN 2 2 leaves the cube at 0°, a quarter turn → 90°; a 7° turn then 2 → back to 0°, quarter → 90°; SYNC at 7°, +5°, OUT → 7° and the tool off; SYNC at 7°, 2, quarter → 97°; scale and move back to the record on OUT; the same number in a move keeps it running; deck A: axis X grab, SYNC, OUT → the recorded cursor; 1 = FREE; vertex pick SYNC / OUT |
+| `check_delete_and_vertex_pick.py` | task 54: deck A's IN ends the cursor grab and the vertex pick, 3 does nothing with the Add menu open; through a Session with fake ports: delete expires after 5 s, another key disarms, arm on A / delete on D; CUP vertex pick walks the cube's corners; task 51: the second CUP counts only while CUP is lit (Object Mode), deck A CUP/CUE/PLAY/SHIFT+CUP end the cursor grab, SYNC keeps it; task 56: CUP during the pick does nothing, OUT puts the cursor back where the pick started |
 
 **Validation round** (task 53) — run it before handing a version over:
 
@@ -79,7 +79,7 @@ CHECK_TIMEOUT=900 ./run.sh check_all_add_items.py   # ~4 min: every Add menu ite
   reset: a resting mouse left Blender's last known position stale after a
   4-Mix window opened and closed, and deck A's 1 once found no 3D View
   under it (2026-11-24; a hand on the mouse keeps it fresh).
-- 2026-11-24, 0.1.59: 131/131 bindings OK. 2026-11-23: 129/129 bindings OK; 80 items OK + 4 skipped (the first run
+- 2026-11-28, 0.1.60: 137/137 bindings OK. 2026-11-24, 0.1.59: 131/131 bindings OK. 2026-11-23: 129/129 bindings OK; 80 items OK + 4 skipped (the first run
   found Quick Fur failing on redo, fixed in 0.1.56; two items once reported
   "menu closed early" and did not repeat). 2026-11-24, 0.1.57: 80 OK, the
   settings matching the built object in all 80 (they showed the last add's

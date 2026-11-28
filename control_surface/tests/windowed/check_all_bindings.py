@@ -83,15 +83,20 @@ RECIPES = {
     "view_perspective": {"CAMERA": [("send", "CUE D")], "ORTHO": [lambda: g.ACTIONS["view_projection"](type="ORTHO")]},
     "view_axis": {"RIGHT": [("send", "CUE C")], "FRONT": [("send", "CUE A")], "TOP": [("send", "CUE B")]},
     "sync_mode": {"on": [("send", "SYNC L/C")], "blink": [("send", "SYNC L/C"), ("send", "SYNC L/C")]},
-    "scale_mode": {"ARMED": [("send", "RE L/C"), ("send", "1 L/C")]},
-    # IN starts a free rotation; the 1st press of 1 turns the 90° mode on, the 2nd confirms
-    "rotate_mode": {"ARMED": [("send", "IN L/C"), ("send", "1 L/C"), ("send", "1 L/C")], "RUNNING": [("send", "IN L/C")]},
+    # RE / IN start a free scale / rotation; armed with no grab = the grab confirmed by another
+    # tool taking over (task 56: no button confirms any more)
+    "scale_mode": {"ARMED": [("send", "RE L/C"), lambda: grab.request("confirm")]},
+    "rotate_mode": {"ARMED": [("send", "IN L/C"), lambda: grab.request("confirm")], "RUNNING": [("send", "IN L/C")]},
+    "tool_on": {True: [("send", "IN L/C")]},
     "cage": {True: [("send", "RE L/C"), ("send", "RE L/C")]},
-    # a grab on another axis than the button tested: on its own axis (or free, for 1) it confirms
+    # a grab on another axis than the button tested
     "grabbing": {True: [lambda: send("3 L/C" if st["cur"]["control"].startswith("2 ") else "2 L/C")]},
     "grab_axis": {"FREE": [("send", "1 L/C")], "X": [("send", "2 L/C")], "Y": [("send", "3 L/C")],
                   "Z": [("send", "4 L/C")], "NORMAL": EDIT + [("send", "CUP L/C")]},  # the extrusion: Edit Mode only
-    "grab_snap": {True: [("send", "IN L/C"), ("send", "1 L/C")]},
+    # the 90° mode on the axis of the number tested (its rotation is set up by the recipes before);
+    # for the platter: a free rotation, then 1
+    "grab_snap": {True: [lambda: send(st["cur"]["control"]) if st["cur"]["control"][0] in "1234"
+                         else (send("IN L/C"), send("1 L/C"))]},
     "adjusting": {"mesh.inset": EDIT + [("send", "CUE L/C")], "mesh.bevel": EDIT + [("send", "PLAY/PAUSE L/C")],
                   "mesh.loopcut": EDIT + [("send", "CUP L/C+SHIFT")]},  # Edit Mode only
     "adjust_active": {True: EDIT + [("send", "CUE L/C")]},
@@ -101,10 +106,11 @@ RECIPES = {
     "delete_armed": {True: [("send", "OUT L/C")]},
     "cursor_pick": {True: [("send", "CUP L/A"), ("send", "CUP L/A")]},
     "cursor_moving": {True: [("send", "2 L/A")]},
+    "cursor_grabbing": {True: [lambda: send("3 L/A" if st["cur"]["control"].startswith("2 ") else "2 L/A")]},
 }
 ORDER = ["object_mode", "view_perspective", "view_axis", "sync_mode", "scale_mode", "rotate_mode", "cage",
          "grabbing", "grab_axis", "grab_snap", "adjusting", "adjust_active", "add_menu", "props_menu",
-         "add_config", "delete_armed", "cursor_pick", "cursor_moving"]
+         "add_config", "delete_armed", "cursor_pick", "cursor_moving", "cursor_grabbing", "tool_on"]
 
 
 def reset():
@@ -116,7 +122,6 @@ def reset():
             pass
     g._pick = None
     g._cup_at = None
-    g._cursor_axis = "NONE"
     bpy.context.scene.tool_settings.use_snap = False
     if bpy.context.mode != "OBJECT":
         g.run_operator("object.mode_set", {"mode": "OBJECT"})

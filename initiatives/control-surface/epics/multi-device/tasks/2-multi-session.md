@@ -9,8 +9,8 @@
   - Delivers:
     - One `Session` per connected device, each with its own profile, mapping,
       engine, LEDs and MIDI ports. Today there is one module-level
-      `_session` (`blender_glue.py:862`) that the actions also read
-      (`blender_glue.py:259`, `blender_glue.py:413`); those reads go to the
+      `_session` (`blender_glue.py:895`) that the actions also read
+      (`blender_glue.py:278`, `blender_glue.py:432`); those reads go to the
       session whose event is running.
     - A device list: which profile goes with which mapping, and which port
       (by name; for two identical devices, by order or a chosen port,
