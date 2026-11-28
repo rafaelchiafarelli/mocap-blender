@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Arduino Micro — caixa flutuante</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#7fb3ff}a:hover{color:#a9cbff}
+</style>
+</helmet>
+<div style="width: 620px; height: 520px; box-sizing: border-box; background: #1d1d1d; color: #e6e6e6; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column; border: 1px solid #3a3a3a; border-radius: 8px; overflow: hidden">
+  <div style="display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: #2b2b2b; border-bottom: 1px solid #3a3a3a; font-size: 13px">
+    <span style="font-weight: 700; letter-spacing: 0.04em">Arduino Micro</span>
+    <span style="color: #9a9a9a">controles globais</span>
+    <span style="flex-grow: 1"></span>
+    <span style="font-size: 11px; color: #8a8a8a; border: 1px solid #424242; padding: 2px 7px; border-radius: 4px">sem luz · estado só nesta caixa</span>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 14px 16px 8px">
+    <sc-for list="{{encoders}}" as="e" hint-placeholder-count="3">
+      <div style="display: flex; flex-direction: column; gap: 8px; background: #262626; border: 1px solid #353535; border-radius: 6px; padding: 10px">
+        <div style="display: flex; align-items: center; gap: 8px">
+          <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="15" fill="#2c2c2c" stroke="#5a5a5a" stroke-width="2"></circle><line x1="17" y1="17" x2="17" y2="4" stroke="#e8963c" stroke-width="2"></line></svg>
+          <span style="font-size: 12px; font-weight: 700">Encoder {{e.n}}</span>
+        </div>
+        <div style="font-size: 10px; color: #8a8a8a; text-transform: uppercase; letter-spacing: 0.06em">girar</div>
+        <div style="font-size: 13px; font-weight: 600">{{e.turn}}</div>
+        <div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; background: #1a1a1a; border-radius: 4px; padding: 5px 7px; color: #f0c27a">{{e.turnVal}}</div>
+        <div style="font-size: 10px; color: #8a8a8a; text-transform: uppercase; letter-spacing: 0.06em">apertar</div>
+        <div style="font-size: 13px; font-weight: 600">{{e.push}}</div>
+        <div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; background: #1a1a1a; border-radius: 4px; padding: 5px 7px; color: #b8b8b8">{{e.pushVal}}</div>
+      </div>
+    </sc-for>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 6px 16px">
+    <sc-for list="{{buttons}}" as="b" hint-placeholder-count="3">
+      <div style="display: flex; flex-direction: column; gap: 3px; background: #333333; border: 1px solid #424242; border-radius: 6px; padding: 9px 10px">
+        <span style="font-size: 10px; color: #8a8a8a">Botão {{b.n}}</span>
+        <span style="font-size: 14px; font-weight: 700">{{b.label}}</span>
+        <span style="font-size: 11px; color: #b39a6e">{{b.hold}}</span>
+      </div>
+    </sc-for>
+  </div>
+
+  <div style="margin: 8px 16px 14px; padding: 9px 11px; border-radius: 6px; background: #232323; border: 1px solid #353535; font-size: 11px; line-height: 1.5; color: #b8b8b8">
+    <strong style="color: #e6e6e6">Encoder 3 age em:</strong> keyframes da seleção no quadro atual · ou os selecionados no Graph Editor / Dope Sheet, quando ele está aberto.
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":620,"height":520}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const encoders = [
+      { n: 1, turn: 'Timeline', turnVal: 'quadro 0142', push: 'Play / Pause', pushVal: '▶ tocando' },
+      { n: 2, turn: 'Shading', turnVal: 'Wire · Solid · [Material] · Render', push: 'X-Ray', pushVal: 'desligado' },
+      { n: 3, turn: 'Curva (interpolação)', turnVal: 'Linear · [Bézier] · Sine', push: 'Easing', pushVal: 'Ease Out' }
+    ];
+    const buttons = [
+      { n: 1, label: 'Keyframe', hold: 'da seleção, a qualquer momento' },
+      { n: 2, label: 'Undo', hold: 'segurado 0,5 s: Redo' },
+      { n: 3, label: 'Isolar', hold: 'Local View: liga / desliga' }
+    ];
+    return { encoders, buttons };
+  }
+}
+</script>
+</body>
+</html>

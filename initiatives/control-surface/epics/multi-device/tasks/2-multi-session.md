@@ -28,8 +28,9 @@
     them (fragile across replugging) or chosen in the panel per port.
     Proposed: chosen in the panel, remembered by port name. (The conboard
     solved this on Linux, `conboard/NOTES.md:445`, by its own means.)
-  - **D3** Can one device's mapping depend on another's state (e.g. the
-    Arduino's SHIFT changes the 4-Mix)? Proposed: no, not now.
+  - **D3** — **decided (Rafael, 2026-11-28): no.** No device depends on
+    another's state, so each hand-held device has its own step (no S1 VOL
+    from the 4-Mix).
 - **Tests:** pytest with two fake port pairs: both decode, both drive LEDs,
   disconnecting one leaves the other; the current suite unchanged with one
   device.

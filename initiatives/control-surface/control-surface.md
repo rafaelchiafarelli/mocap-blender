@@ -11,7 +11,8 @@ Windows' own MIDI API (WinMM, via `ctypes`), a device profile per controller
 that binds controls to Blender operators and LEDs to Blender state.
 
 **Out of scope:** Faders and knobs driving arbitrary properties (only the
-MPFB human's sheet, epic `human`), the
+MPFB human's sheet, epic `human`, and the pinned character's controllers on
+the VAVE6412, epic `multi-device`, decided 2026-11-28), the
 conboard as a MIDI hub (a separate conboard project), any Blender automation
 beyond the mapping (Rafael, 2026-11-20: counterproductive given AI tools), and
 platforms other than Windows.
@@ -44,6 +45,16 @@ Properties menus, snapping, delete, apply, creating characters); the small
 controllers, held in the hand, take the regular work on the object at hand
 (the drawing tools, fine adjustment, keys). So the drawing tools likely go to
 a small controller, not deck D, and epic `multi-device` comes before them.
+
+**Decision (Rafael, 2026-11-28): four controllers, one role each**
+(`epics/multi-device/design-2026-11-28.md` §4; revises the 2026-11-23
+decision above). The **DJ-Tech 4-Mix** on the desk: big objects and one-off
+actions — modes, views, **modeling**, the Add and Properties menus (so the
+modeling tools go to deck D, dj-tech task 60). The **M-VAVE VAVE6412**: the
+character's movement. The **M-VAVE SMC-PAD**: the scene's objects. The
+**Arduino Micro**: global controls (no LEDs). The hand-held devices act on
+pinned targets, not the selection; only the 4-Mix follows the selection. No
+device depends on another's state.
 
 **Initiative gate** (revised 2026-11-20, because A–D have no LED): with the
 4-Mix plugged into the Windows PC, Rafael uses the bundled mapping in Blender

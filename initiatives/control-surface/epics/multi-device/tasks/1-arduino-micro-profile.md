@@ -13,9 +13,27 @@
       (`button` / `relative` with `center`, or `absolute`), LED addresses if
       it has LEDs, `port_name_contains: "Arduino Micro"`; unverified entries
       marked as in `dj_tech_4mix.json`.
-    - `mappings/arduino_micro_test.json`: a small mapping for the
-      integration test (decision D1), with its LEDs following a Blender
-      state if the board has LEDs.
+    - `mappings/arduino_micro.json`: the global controls (Rafael,
+      2026-11-28, `../design-2026-11-28.md` §7; replaces D1). The board has
+      **no LEDs**, so it only takes actions whose state Blender already
+      shows:
+
+      | Control | Turn | Push |
+      |---|---|---|
+      | Encoder 1 | timeline frame by frame | Play / Pause |
+      | Encoder 2 | shading: Wireframe → Solid → Material → Rendered | X-Ray on / off |
+      | Encoder 3 | keyframe interpolation (Constant → Linear → Bézier → Sine → …) | easing: Auto → In → Out → In-Out |
+      | Button 1 | Keyframe of the selection, any time | |
+      | Button 2 | Undo; held 0.5 s = Redo (no undo on an encoder) | |
+      | Button 3 | Isolate (Local View) on / off | |
+
+      Encoder 3 acts on the selection's keyframes on the current frame, or
+      on the keys selected in the Graph Editor / Dope Sheet when one is open
+      (proposed, confirm with Rafael). Later, not here: easing strength
+      (Bézier handle size).
+    - `engine.py`: a press held for a time (Button 2's Redo at 0.5 s) — the
+      engine has hold *layers* (`engine.py:181`) but no timed long press;
+      if this grows past a small binding option, split it into its own task.
     - `README.md`, `CLAUDE.md`, `docs/specification.md` (a second device),
       `acoes-4mix.md` (an Arduino Micro table), version bump.
 - **What the conboard says, to be checked, not trusted** (`conboard/boards/
@@ -27,11 +45,11 @@
   else). The firmware's source isn't in any of Rafael's repositories
   (checked 2026-11-23: conboard, MIDIController, ArduinoIHM), so the probe
   decides.
-- **Open decisions (Rafael):**
-  - **D1** What the Arduino does in Blender for the test. Proposed: encoder
-    1 = zoom, 2 = frame step on the timeline, 3 = the S1 VOL step; buttons =
-    Object / Edit mode and Frame Selected, with LEDs as S1/S2 PLAY if it has
-    them. Enough to see both devices act and light at once.
+- **Decided (Rafael, 2026-11-28):** D1 is replaced by the global-controls
+  mapping above. Its state shows only in Blender (and later in its floating
+  window, task 13), since the board has no LEDs.
+- **Open:** the conboard's notes 9/10 on channel 2 and its LED bytes are
+  moot if the probe confirms there are no LEDs.
 - **Pre-work (Rafael, hardware):** run `tools/probe_echo.py` with the
   Arduino plugged in, turn each encoder both ways and press each button,
   and keep the log; if the firmware needs changing (e.g. valid LED bytes),
