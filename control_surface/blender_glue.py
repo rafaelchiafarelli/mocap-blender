@@ -93,6 +93,8 @@ def tool_on():
 STATES = {
     "grabbing": lambda: _grab_of("SELECTION") is not None,
     "cursor_grabbing": lambda: _grab_of("CURSOR") is not None,
+    "grab_changed": lambda: _grab_of("SELECTION") is not None and grab.changed(),
+    "cursor_changed": lambda: cursor_changed(),
     "tool_on": lambda: tool_on(),
     "scale_mode": lambda: grab.tool_mode("SCALE"),
     "rotate_mode": lambda: grab.tool_mode("ROTATE"),
@@ -278,6 +280,16 @@ def cursor_pick():
 def cursor_moving():
     """Deck A moves the 3D cursor: its grab (1-4) or the vertex pick (OUT blinks)."""
     return _grab_of("CURSOR") is not None or _pick is not None
+
+
+def cursor_changed():
+    """SYNC L/A lit (task 57): the cursor grab is away from its record, or the
+    vertex pick is on another vertex than the recorded one."""
+    if _grab_of("CURSOR") is not None:
+        return grab.changed()
+    if _pick is not None:
+        return (bpy.context.scene.cursor.location - _pick["saved"]).length > 1e-6
+    return False
 
 
 def cursor_grab_start(axis):

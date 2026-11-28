@@ -14,8 +14,10 @@ Mapping JSON:
        "call": "EXEC_DEFAULT",                 # optional; INVOKE_DEFAULT for invoke-only
                                                # operators such as view3d.view_pan
        "when": {"shift_left": false},          # optional: every state must match
-       "flash_ms": 2000}                       # optional: after it succeeds, the button's
+       "flash_ms": 2000,                       # optional: after it succeeds, the button's
                                                # LED stays lit this long, then indicators again
+       "flash_blink": [150, 150]}              # optional, with flash_ms: the flash blinks
+                                               # (on/off ms) instead of staying lit
     ],
     "toggles": {                               # optional: a button steps through values
       "sync_c": {"control": "SYNC L/C", "values": ["off", "on", "blink"]}
@@ -114,6 +116,10 @@ class Mapping:
             if "flash_ms" in b and (profile.led(b["control"]) is None
                                     or not isinstance(b["flash_ms"], int) or b["flash_ms"] <= 0):
                 raise MappingError(f"binding {b['control']!r}: flash_ms needs a control with an LED and ms > 0")
+            fb = b.get("flash_blink")
+            if fb is not None and ("flash_ms" not in b or not isinstance(fb, list) or len(fb) != 2
+                                   or not all(isinstance(x, int) and x > 0 for x in fb)):
+                raise MappingError(f"binding {b['control']!r}: flash_blink needs flash_ms and [on_ms, off_ms] > 0")
             check_when(b, f"binding {b['control']!r}")
         for ind in self.indicators:
             cid = ind.get("control")
@@ -187,7 +193,7 @@ class Engine:
             addr = profile.led(rule["control"])
             if addr not in self._leds:
                 self._leds.append(addr)
-        self._flash = {}  # LED address -> clock ms until which it stays lit
+        self._flash = {}  # LED address -> (clock ms until which it shows, look)
 
     def state(self, name, cache=None):
         """A layer state, or a Blender state (cached per call site)."""
@@ -319,7 +325,9 @@ class Engine:
             self.last_error = f"{cid} {event} -> {what}: cancelled"
             return
         if "flash_ms" in b:
-            self._flash[self.profile.led(cid)] = self._clock() + b["flash_ms"]
+            fb = b.get("flash_blink")
+            look = ("blink", fb[0], fb[1]) if fb else ("on",)
+            self._flash[self.profile.led(cid)] = (self._clock() + b["flash_ms"], look)
 
     def start_intro(self, leds=None):
         """Light every LED one by one (level meters rising), hold, then all off.
@@ -373,7 +381,7 @@ class Engine:
     def flashing(self, cid):
         """True while the LED of `cid` is lit by a binding's `flash_ms` (task 51)."""
         addr = self.profile.led(cid)
-        return addr is not None and addr in self._flash and self._clock() < self._flash[addr]
+        return addr is not None and addr in self._flash and self._clock() < self._flash[addr][0]
 
     def update(self):
         """Read the states and drive the LEDs; call this often (e.g. every 20 ms)."""
@@ -384,8 +392,8 @@ class Engine:
         for addr in self._leds:
             look = None
             if addr in self._flash:
-                if now < self._flash[addr]:
-                    self.leds.set(addr, ("on",), now)
+                if now < self._flash[addr][0]:
+                    self.leds.set(addr, self._flash[addr][1], now)
                     continue
                 del self._flash[addr]
             for ind in self.mapping.indicators:

@@ -323,6 +323,11 @@ def snap_on():
     return _running is not None and bool(_running.get("snap"))
 
 
+def changed():
+    """The running grab is away from its record (task 57: SYNC lit only then)."""
+    return _running is not None and bool(_running.get("changed"))
+
+
 def rotate_tip(pulses):
     """Platter in a rotation's 90° mode: every quarter platter turn, the total
     angle jumps to the next multiple of 90° from where the rotation started
@@ -425,6 +430,7 @@ class _Grab:
         self._take_start()
         self.normal = self._mean_normal() if self.edit else Vector((0, 0, 1))
         self.saved = self._snapshot()  # what OUT / Esc put back: the start, then the last SYNC (task 56)
+        self.base_is_record = True     # the base the offsets add to is the record (task 57)
         self.pivot = self._pivot()
         self.region, self.rv3d = context.region, context.region_data
         # The mouse start is its first real move: invoked from the controller's
@@ -529,16 +535,20 @@ class _Grab:
         task 56: the recorded state, not the start)."""
         self._restore(self.saved)
         self._go_on_from_here(context)
+        self.base_is_record = True
 
     def _rebase(self, context):
         """The cage point changed: go on from where the objects/vertices are now."""
         self._go_on_from_here(context)
+        self.base_is_record = not self.shared.get("changed")
         self.shared["rebase"] = False
 
     def _save(self, context):
         """SYNC (task 56): record where things are now; the grab goes on from here."""
         self._go_on_from_here(context)
         self.saved = self._snapshot()
+        self.base_is_record = True
+        self.shared["changed"] = False
 
     def _mouse(self, event):
         return Vector((event.mouse_x - self.region.x, event.mouse_y - self.region.y))
@@ -649,6 +659,7 @@ class _Grab:
                 self._set_world_location(o, self.start[o.name][0] + d)
             if self.cursor:
                 bpy.context.scene.cursor.location = self.cstart + d
+            offset = d.length > 1e-6
         elif mode == "SCALE":
             f = self.push_scale
             c = self._pivot_2d()
@@ -682,6 +693,7 @@ class _Grab:
                 p0, s0, _ = self.start[o.name]
                 o.scale = Vector([a * b for a, b in zip(s0, k)])
                 self._set_world_location(o, self.pivot + Vector([a * b for a, b in zip(p0 - self.pivot, k)]))
+            offset = abs(f - 1.0) > 1e-6
         else:  # ROTATE
             toward_viewer = self.rv3d.view_rotation @ Vector((0, 0, 1))
             rot_axis = toward_viewer if axis == "FREE" else self._axis_vec(axis)
@@ -699,6 +711,10 @@ class _Grab:
                 self._set_verts(lambda w0: m @ w0)
             for o in self.objs:
                 o.matrix_world = m @ self.start[o.name][2]
+            offset = abs(angle) > 1e-6
+        # SYNC's LED (task 57): lit only while away from the record — an offset
+        # from the base, or a base that is not the record (a cage rebase).
+        self.shared["changed"] = offset or not self.base_is_record
 
     def _take_pushes(self):
         for amount, along in self.shared["pushes"]:
@@ -725,6 +741,7 @@ class _Grab:
             if self.snap is not None:
                 self.snap = None
                 self._go_on_from_here(context)
+                self.base_is_record = not self.shared.get("changed")
             return
         if self.snap is None:
             self.snap = 0.0

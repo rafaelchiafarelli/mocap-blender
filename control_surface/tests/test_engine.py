@@ -13,7 +13,7 @@ MODES = ROOT / "mappings" / "blender_modes.json"
 CUE_LEDS = Path(__file__).resolve().parent / "data" / "modes_cue_leds.json"
 A_LED, B_LED = (0x90, 0x27), (0x90, 0x28)  # CUE A, CUE B
 BUNDLED_ACTIONS = {"add_menu_close", "add_out_down", "add_out_up", "props_close", "props_out_down", "props_out_up", "delete_arm", "delete_confirm", "props_toggle", "props_step", "props_cancel", "extrude_start", "adjust_start", "adjust_change", "adjust_end", "loopcut_start", "select_mode_cycle", "rotate_snap_on", "rotate_tip", "add_menu_toggle", "add_menu_step", "add_menu_back", "add_menu_cancel", "delete_selected", "cage_step", "tool_toggle", "move_start", "sync_cycle", "grab_start", "grab_confirm", "grab_axis", "grab_push", "select_by_knob", "camera_move", "view_move", "view_projection", "orbit_selection_toggle", "snap_cycle", "cursor_cup", "cursor_pick_step", "grid_set", "cursor_grab_start", "cursor_save", "cursor_out", "rotate_snap_off", "grab_save", "tool_out"}
-BUNDLED_STATES = {"delete_armed", "props_menu", "props_editing", "adjusting", "adjust_active", "mesh_select_mode", "grab_snap", "add_menu", "cage", "rotate_mode", "sync_mode", "scale_mode", "grabbing", "grab_axis", "object_mode", "view_axis", "view_perspective", "orbit_selection", "cursor_axis", "snap_mode", "cursor_pick", "add_config", "cursor_moving", "cursor_grabbing", "tool_on"}
+BUNDLED_STATES = {"delete_armed", "props_menu", "props_editing", "adjusting", "adjust_active", "mesh_select_mode", "grab_snap", "add_menu", "cage", "rotate_mode", "sync_mode", "scale_mode", "grabbing", "grab_axis", "object_mode", "view_axis", "view_perspective", "orbit_selection", "cursor_axis", "snap_mode", "cursor_pick", "add_config", "cursor_moving", "cursor_grabbing", "tool_on", "grab_changed", "cursor_changed"}
 
 
 class FakeBlender:
@@ -26,7 +26,8 @@ class FakeBlender:
                      "adjusting": "NONE", "adjust_active": False, "mesh_select_mode": "NONE",
                      "props_menu": False, "props_editing": False, "delete_armed": False,
                      "cursor_axis": "NONE", "snap_mode": "off", "cursor_pick": False, "add_config": False,
-                     "cursor_moving": False, "cursor_grabbing": False, "tool_on": False}
+                     "cursor_moving": False, "cursor_grabbing": False, "tool_on": False,
+                     "grab_changed": False, "cursor_changed": False}
         self.actions = []
         self.calls = []
         self.contexts = []
@@ -1017,7 +1018,11 @@ def test_bundled_sync_records_and_out_abandons_on_deck_c():
     for t in range(0, 600, 20):
         fb.now = t
         e.update()
-    assert led_values(sent, (0x93, 0x05))[-1] == LED_ON     # SYNC lit: it can record
+    assert led_values(sent, (0x93, 0x05))[-1] == LED_OFF    # task 57: nothing changed yet, SYNC dark
+    fb.view["grab_changed"] = True
+    fb.now = 620
+    e.update()
+    assert led_values(sent, (0x93, 0x05))[-1] == LED_ON     # moved: SYNC lit, it can record
     out = led_values(sent, (0x93, 0x03))
     assert LED_ON in out[-3:] and LED_OFF in out[-3:]       # OUT blinks while the tool is on
     press(e, (0x93, 0x05))
@@ -1035,11 +1040,11 @@ def test_bundled_sync_records_and_out_abandons_on_deck_c():
 
 def test_bundled_sync_records_and_out_abandons_the_3d_cursor_on_deck_a():
     e, fb, sent = make_bundled()
-    fb.view["cursor_moving"] = True
+    fb.view.update(cursor_moving=True, cursor_changed=True)
     for t in range(0, 600, 20):
         fb.now = t
         e.update()
-    assert led_values(sent, (0x91, 0x05))[-1] == LED_ON     # SYNC lit while the cursor moves
+    assert led_values(sent, (0x91, 0x05))[-1] == LED_ON     # SYNC lit: the cursor moved
     out = led_values(sent, (0x91, 0x03))
     assert LED_ON in out[-3:] and LED_OFF in out[-3:]       # OUT blinks
     press(e, (0x91, 0x05))
@@ -1049,3 +1054,32 @@ def test_bundled_sync_records_and_out_abandons_the_3d_cursor_on_deck_a():
     fb.actions.clear()
     press(e, (0x91, 0x05))
     assert fb.calls[-1][0] == "view3d.snap_cursor_to_selected" and fb.actions == []
+
+
+def test_flash_blink_needs_flash_ms_and_two_positive_ints():
+    ok = Mapping({"device": "dj_tech_4mix", "bindings": [
+        {"control": "SYNC L/C", "event": "press", "action": "grab_save", "flash_ms": 900, "flash_blink": [150, 150]}]})
+    ok.validate(PROFILE, set(), {"grab_save"})
+    for extra in ({"flash_blink": [150, 150]}, {"flash_ms": 900, "flash_blink": [150]},
+                  {"flash_ms": 900, "flash_blink": [0, 150]}):
+        m = Mapping({"device": "dj_tech_4mix", "bindings": [
+            dict({"control": "SYNC L/C", "event": "press", "action": "grab_save"}, **extra)]})
+        with pytest.raises(MappingError):
+            m.validate(PROFILE, set(), {"grab_save"})
+
+
+def test_bundled_sync_blinks_3_times_when_it_records_then_back_to_its_state():
+    e, fb, sent = make_bundled()
+    fb.view.update(grabbing=True, grab_axis="X", tool_on=True, grab_changed=True)
+    fb.now = 0
+    e.update()
+    press(e, (0x93, 0x05))                  # SYNC: records
+    fb.view["grab_changed"] = False         # at the record now
+    looks = []
+    for t in range(0, 1200, 10):
+        fb.now = t
+        e.update()
+        looks.append(led_values(sent, (0x93, 0x05))[-1])
+    on_runs = sum(1 for a, b in zip([LED_OFF] + looks, looks) if a != LED_ON and b == LED_ON)
+    assert on_runs == 3                     # 3 blinks of 150/150 ms within the 900 ms flash
+    assert looks[-1] == LED_OFF             # then back to its state: nothing changed, dark

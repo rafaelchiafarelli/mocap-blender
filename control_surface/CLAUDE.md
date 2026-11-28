@@ -7,10 +7,10 @@ actions, and LEDs show Blender's state, whoever changed it. Plan:
 
 **Entry points:**
 - In Blender: the **DJ-Tech** tab in the 3D View sidebar (N panel), with
-  Connect / Disconnect (`blender_glue.py:965`).
+  Connect / Disconnect (`blender_glue.py:977`).
 - `register()` / `unregister()` in `__init__.py`.
 - Pure Python: `Profile.load` (`profile.py:73`), `Mapping.load`
-  (`engine.py:66`), `Engine` (`engine.py:137`).
+  (`engine.py:68`), `Engine` (`engine.py:143`).
 
 **Inputs → Outputs:** a mapping (`mappings/*.json`) naming a device profile
 (`devices/<device>.json`) + incoming MIDI → Blender operators and actions run;
@@ -56,23 +56,23 @@ Blender state → LED messages to the controller.
     optional `channels` per value let any message on those status bytes select
     it (checked at `profile.py:61`). A `hold` layer is true while any of its
     controls is held.
-- `engine.py` — the mapping format and its `validate()` (`engine.py:70`), and
+- `engine.py` — the mapping format and its `validate()` (`engine.py:72`), and
   the `Engine`:
   - **Scales** (`scales` in the mapping): an absolute control (fader/knob)
-    sets a size between `min` and `max` (`engine.py:255`), `default` until it
+    sets a size between `min` and `max` (`engine.py:261`), `default` until it
     moves; `Engine.scales` holds the current values. A binding's optional
-    `scale` multiplies its numeric `args` (`_args`, `engine.py:294`).
+    `scale` multiplies its numeric `args` (`_args`, `engine.py:300`).
   - **Bindings** have either an `operator` (with optional `call`:
-    `EXEC_DEFAULT` by default, or `INVOKE_DEFAULT`, `engine.py:47`) or an
+    `EXEC_DEFAULT` by default, or `INVOKE_DEFAULT`, `engine.py:49`) or an
     `action` named by the Blender side.
   - **Layer states** are in `Engine.layers`: a select layer is `UNKNOWN`
     until it is first set, and a hold layer is `False`.
-  - **`handle()`** (`engine.py:245`) sets select layers from the message's
-    channel (`_track_channels`, `engine.py:207`) and from presses
-    (`_track_layers`, `engine.py:217`), and resends every LED when a layer
-    changes (`engine.py:248`, `engine.py:269`). Then, for each decoded event,
+  - **`handle()`** (`engine.py:251`) sets select layers from the message's
+    channel (`_track_channels`, `engine.py:213`) and from presses
+    (`_track_layers`, `engine.py:223`), and resends every LED when a layer
+    changes (`engine.py:254`, `engine.py:275`). Then, for each decoded event,
     it runs **only the first** binding whose control, event and optional
-    `when` match (`engine.py:280`).
+    `when` match (`engine.py:286`).
   - **Centre tap** (task 15): an absolute control with `center_tap` in the
     profile is ignored after Connect until its value equals the centre or
     two messages fall on opposite sides of it (`Engine._tap_ok`); then it is
@@ -86,28 +86,30 @@ Blender state → LED messages to the controller.
     `channels`); a deck learned from a message's channel plays none.
   - **Flash** (task 23): a binding's `flash_ms` lights its button's LED for
     that long after it worked (not after an error or `CANCELLED`), over
-    the indicators (`Engine._flash`).
+    the indicators (`Engine._flash`: address → (until, look)); with
+    `flash_blink: [on_ms, off_ms]` (task 57, validated: needs `flash_ms`,
+    two ints > 0) the flash blinks instead.
   - **`value` bindings** (task 16): an absolute control's value goes to an
     action as `value=` (validated: absolute control + action).
   - **`on_event`** (task 49): an optional callable(control id, event) run
     for every decoded event of the owning Blender before its bindings.
   - **`flashing(cid)`** (task 51): true while that control's LED is lit by
     a `flash_ms` (the deck A CUP's second-press window).
-  - **`_fire()`** (`engine.py:303`) runs the operator or action and reports a
-    raised error, or a `{'CANCELLED'}` result (`engine.py:316`), in
+  - **`_fire()`** (`engine.py:309`) runs the operator or action and reports a
+    raised error, or a `{'CANCELLED'}` result (`engine.py:322`), in
     `last_error`.
-  - **`start_intro()`** (`engine.py:324`) plans the intro: every LED of the
+  - **`start_intro()`** (`engine.py:332`) plans the intro: every LED of the
     profile lights one by one, one every `INTRO_STEP_MS` (15 ms,
-    `engine.py:49`), with the level meters rising; all stay lit
+    `engine.py:51`), with the level meters rising; all stay lit
     `INTRO_HOLD_MS` (400 ms); then all go off. `_play_intro()`
-    (`engine.py:353`) sends the due frames; when it ends, every LED is resent
-    (`engine.py:363`).
-  - **`update()`** (`engine.py:378`) plays the intro while it runs, and
+    (`engine.py:361`) sends the due frames; when it ends, every LED is resent
+    (`engine.py:371`).
+  - **`update()`** (`engine.py:386`) plays the intro while it runs, and
     otherwise picks, for each physical LED, the first indicator whose `when`
     and `state`/`equals` match, then drives the LEDs.
-  - **`state()`** (`engine.py:192`) answers layer states itself and asks
+  - **`state()`** (`engine.py:198`) answers layer states itself and asks
     Blender for the rest.
-  - **`shutdown()`** (`engine.py:400`) turns the LEDs off, and clears what
+  - **`shutdown()`** (`engine.py:408`) turns the LEDs off, and clears what
     an interrupted intro lit.
 - `leds.py` — `LedDriver` (`leds.py:11`): looks are off / `("on",)` /
   `("blink", on_ms, off_ms)`.
@@ -154,7 +156,12 @@ Blender state → LED messages to the controller.
   record even after a cage rebase (`self.saved`). Places objects through `location` (parent-aware),
   not `matrix_world`, which is stale right after a scale change. `state()`
   (axis, mode, target) feeds the `grabbing`/`grab_axis` states (selection)
-  and `cursor_grabbing`/`cursor_axis` (cursor).
+  and `cursor_grabbing`/`cursor_axis` (cursor). `changed()` (task 57): the
+  running grab is away from its record — `_apply` sets `shared["changed"]`
+  from the offset it applied (move length, scale factor, angle; > 1e-6) or
+  `base_is_record` false (the base moved off the record by a cage rebase or
+  by leaving the 90° mode with an offset); a save or a reset to the record
+  clears it, so IN, 2, 2 is unchanged until the platter turns.
 - `add_menu.py` — the Add menu on deck A (task 26): `read_menu` calls the
   Blender menu classes' `draw()` with a recording fake layout (`_Recorder`:
   `operator`, `menu`, `operator_enum`, `operator_menu_enum`; the menu
@@ -323,10 +330,10 @@ Blender state → LED messages to the controller.
   callback on a WinMM thread) and `MidiOut` (`winmm.py:125`). Short messages
   only.
 - `blender_glue.py` — the Blender side:
-  - **`Session`** (`blender_glue.py:820`) loads mapping + profile, validates
+  - **`Session`** (`blender_glue.py:832`) loads mapping + profile, validates
     the mapping against `STATES` and `ACTIONS`, finds and opens the ports by
     `port_name_contains`, builds the `Engine`, and starts the intro unless
-    `intro=False` (`blender_glue.py:864`).
+    `intro=False` (`blender_glue.py:876`).
   - **The timer:** a `bpy.app.timers` tick every 20 ms
     (`blender_glue.py:25`) drains the input queue and updates the LEDs.
   - **`STATES`** (`blender_glue.py:93`):
@@ -338,11 +345,11 @@ Blender state → LED messages to the controller.
       (also `NONE` in camera view);
     - `orbit_selection`: Preferences → Navigation → Orbit Around
       Selection (`True`/`False`).
-  - **`ACTIONS`** (`blender_glue.py:674`):
-    - `camera_move(x, y, forward)` (`blender_glue.py:124`) moves the scene
+  - **`ACTIONS`** (`blender_glue.py:686`):
+    - `camera_move(x, y, forward)` (`blender_glue.py:126`) moves the scene
       camera in metres along its own right/up axes and its view direction (a
       dolly; the lens is not touched);
-    - `view_move(x, y)` (`blender_glue.py:135`) moves the first 3D View's
+    - `view_move(x, y)` (`blender_glue.py:137`) moves the first 3D View's
       centre in metres along the view's right/up (the same directions as
       `view_pan` PANRIGHT/PANUP);
     - `view_projection(type)` sets the first 3D View to `ORTHO`/`PERSP`
@@ -368,7 +375,10 @@ Blender state → LED messages to the controller.
       back at its record and ends; `_cursor_grab_end()` (deck A's CUP / CUE
       / PLAY/PAUSE and IN, through `on_event`) confirms the cursor grab
       where it is. States `cursor_grabbing`, `cursor_axis` (its axis, else
-      NONE), `cursor_moving` (the cursor grab or the pick);
+      NONE), `cursor_moving` (the cursor grab or the pick),
+      `cursor_changed` (task 57: the cursor grab's `grab.changed()`, or the
+      pick's cursor off its record); `grab_changed` is the selection grab's
+      `grab.changed()`;
     - deck C (task 56): `tool_out()` (OUT L/C) abandons a running grab of
       the selection and `grab.end_tools()`; state `tool_on` (that grab, or
       scale/rotate armed); `grab_save` → `request("save")`,
@@ -386,7 +396,7 @@ Blender state → LED messages to the controller.
     - `orbit_selection_toggle()` flips Orbit Around Selection. Actions, not
       `wm.context_set_enum`/`wm.context_toggle`: those return
       `{'CANCELLED'}` for non-undo data and would show as an error.
-  - **`run_operator()`** (`blender_glue.py:752`) runs an operator with a
+  - **`run_operator()`** (`blender_glue.py:764`) runs an operator with a
     3D View context override and the `call` execution context; `undo=True`
     passes bpy.ops' undo flag, with the window but no area in the context
     (task 52; a registered operator lays out Blender's Adjust Last Operation
@@ -397,7 +407,7 @@ Blender state → LED messages to the controller.
     the other bindings make no undo step, bug
     `initiatives/bugs/epics/control-surface/tasks/1-controller-operators-make-no-undo-step.md`).
   - **Operators and panel:** the panel also shows the layer states
-    (`blender_glue.py:1020`), the scales in cm (`blender_glue.py:1026`) and
+    (`blender_glue.py:1032`), the scales in cm (`blender_glue.py:1038`) and
     the viewport grid.
 - `devices/dj_tech_4mix.json` — DJ-Tech 4-Mix profile: 170 controls
   (125 buttons, 30 absolute CCs, 9 relative controls, 4 lights, 2 meters),
@@ -457,7 +467,8 @@ Blender state → LED messages to the controller.
     (`blender_glue.on_event`, `AXIS_OFF_KEYS`, task 51); the left platter
     (after the Add menu's and the pick's bindings) → `grab_push` ±1 ×
     `step`; SYNC L/A → `cursor_save`, OUT L/A → `cursor_out` (both `when`
-    cursor_moving; OUT blinks 200/200 ms while it is true).
+    cursor_moving; OUT blinks 200/200 ms while it is true; SYNC lit while
+    `cursor_changed`, and blinks 3 times when it records, task 57).
   - **VINYL MODE by side, not by deck** (task 46, Rafael 2026-11-22: the
     button sits apart from the deck buttons): left (L/A, L/C) →
     `snap_cycle` in every mode (task 45), LED on for `snap_mode` grid,
@@ -529,7 +540,9 @@ Blender state → LED messages to the controller.
     One platter step = `step` metres per message, whatever the speed:
     - **SYNC records, OUT leaves** (task 56, replacing task 55's SYNC =
       confirm; Rafael 2026-11-28): with `grabbing` true, SYNC L/C →
-      `grab_save` (before `sync_cycle`; its LED on while grabbing): the
+      `grab_save` (before `sync_cycle`; task 57: its LED on only while
+      `grab_changed`, and the binding blinks it 3 times — `flash_ms` 900,
+      `flash_blink` [150, 150] — when it records): the
       grab goes on from the recorded position; OUT L/C with `tool_on` →
       `tool_out` (before the delete bindings; OUT blinks 200/200 ms while
       `tool_on`): back to the record (the start, or the last SYNC), the
@@ -611,7 +624,7 @@ Blender state → LED messages to the controller.
 
 - **Threads:** WinMM calls `MidiIn`'s callback on its own thread. The callback
   only puts the message on a queue. `bpy` is touched only from the timer, on
-  the main thread (`blender_glue.py:899`).
+  the main thread (`blender_glue.py:911`).
 - **First match wins:** for one control event only one binding runs, so a
   binding with a `when` placed before one without acts as "if … otherwise"
   (e.g. CUE C: in Right view go Left, otherwise go Right).
@@ -637,7 +650,7 @@ Blender state → LED messages to the controller.
   next tick sends it again (`LedDriver.forget`).
 - **LEDs show state, not presses:** a button press only runs its binding.
   The LED changes because the state changed, so pressing Tab on the keyboard
-  moves the blinking LED too (`engine.py:378`).
+  moves the blinking LED too (`engine.py:386`).
 - **Two Blenders** (task 22): Windows MIDI Services makes the 4-Mix's ports
   multi-client (two opens of in and out succeeded on 2026-11-21), so two
   connected Blenders both acted and both drove the LEDs. The owner is the
@@ -647,7 +660,7 @@ Blender state → LED messages to the controller.
   knob gates followed, no binding runs, nothing is sent; on return every LED
   is resent. Injected ports (tests) are always active.
 - **Exclusive ports** (older Windows MIDI stack): a Windows MIDI port opens in one program at a time.
-  Disconnect (or disabling the add-on, `blender_glue.py:1041`) releases it.
+  Disconnect (or disabling the add-on, `blender_glue.py:1053`) releases it.
   While another program holds it, Connect reports "port in use".
 - **`bpy.ops` from the timer makes no undo step** and does not register the
   operator (no Adjust Last Operation panel) unless called with its undo

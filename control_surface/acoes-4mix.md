@@ -1,4 +1,4 @@
-# DJ-Tech 4-Mix no Blender — ações (add-on control_surface 0.1.60)
+# DJ-Tech 4-Mix no Blender — ações (add-on control_surface 0.1.61)
 
 Atualizado em 2026-11-28. "Object" e "Edit" indicam o modo do Blender em que a
 ação funciona; "—" = sem efeito nesse modo.
@@ -33,7 +33,7 @@ ação funciona; "—" = sem efeito nesse modo.
 | 17 | OUT, menu aberto | toque curto: volta um nível (no primeiro nível, fecha); segurado 0,5 s: fecha | pisca enquanto o menu está aberto | ✔ | ✔ |
 | 17b | SYNC (deck A), menu aberto | fecha o menu de qualquer nível | aceso com o menu aberto | ✔ | ✔ |
 | 17c | 1 / 2 / 3 / 4 (deck A) | move o 3D Cursor como o deck C move um objeto (task 56): 1 = livre (segue o mouse no plano da vista), 2/3/4 = preso em X / Y / Z; o mouse e o platter esquerdo movem; durante o movimento outro número troca o eixo e o mesmo número não faz nada; CUP, CUE, PLAY/PAUSE (com ou sem SHIFT) ou IN (menu Add) encerram onde está; com o menu Add ou a configuração aberta não fazem nada | aceso o número do eixo em andamento | ✔ | ✔ |
-| 17d | SYNC (deck A), cursor andando (1–4 ou escolha de vértice do CUP) | **grava** a posição do cursor; o movimento continua dali | aceso enquanto o cursor anda | ✔ | ✔ |
+| 17d | SYNC (deck A), cursor andando (1–4 ou escolha de vértice do CUP) | **grava** a posição do cursor; o movimento continua dali | aceso só quando o cursor saiu da posição gravada; pisca 3 vezes ao gravar (task 57) | ✔ | ✔ |
 | 17e | OUT (deck A), cursor andando | **sai e abandona**: o cursor volta para a última posição gravada (o começo, se não apertou SYNC) e o movimento termina | piscando enquanto o cursor anda | ✔ | ✔ |
 | 17n | VINYL MODE do lado esquerdo (deck A ou C, Object e Edit) | snap (o imã do Blender, Shift+Tab): desligado → **A, grade** → **B, geometria** → desligado. Grade: mover cai na grade do Blender (S2 VOL); escalar em passos de 10 × o passo do S1 VOL (0,1–1,0); o platter do cursor anda na grade. Geometria: o objeto (ou o vértice, no Edit) gruda no vértice/aresta/face de outro objeto embaixo do mouse; o botão 1 leva o cursor ao vértice/aresta/face embaixo do mouse. Vale também para o G/S do teclado. Durante o mover/escalar aparece uma marca laranja: um anel com VERTEX/EDGE/FACE no alvo e um ponto no canto que gruda (o canto mais perto do mouse na tela), ou "snap: grid 50 cm" (o tamanho) embaixo à esquerda | aceso = grade, piscando = geometria | ✔ | ✔ |
 | 17f0 | Platter esquerdo, cursor andando | empurra o cursor pelo passo do S1 VOL (no eixo; livre = horizontal da vista); com o snap de grade, cai na grade do S2 VOL | — | ✔ | ✔ |
@@ -50,7 +50,7 @@ ação funciona; "—" = sem efeito nesse modo.
 
 | # | Controle | Ação | LED | Object | Edit |
 |---|---|---|---|---|---|
-| 18a | SYNC, com mover / escalar / girar em andamento | **grava** a posição atual; a operação continua dali (task 56) | aceso durante a operação | ✔ | ✔ |
+| 18a | SYNC, com mover / escalar / girar em andamento | **grava** a posição atual; a operação continua dali (task 56) | aceso só quando o mouse ou o platter tiraram o objeto da posição gravada; pisca 3 vezes ao gravar e volta ao estado (task 57) | ✔ | ✔ |
 | 18b | OUT (deck C), ferramenta ligada (mover / escalar / girar em andamento, ou RE / IN aceso) | **sai e abandona**: volta para a última posição gravada (o começo, se não apertou SYNC) e desliga a ferramenta (task 56) | piscando enquanto a ferramenta está ligada | ✔ | ✔ |
 | 18 | SYNC, sem operação em andamento | apagado → aceso → piscando → apagado; ligar desliga as outras ferramentas | aceso / piscando | ✔ | ✔ |
 | 19 | Platter esquerdo, SYNC aceso | sobe/desce a vista (na vista da câmera: a câmera) | — | ✔ | ✔ |

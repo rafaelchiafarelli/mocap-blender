@@ -10,6 +10,7 @@ MIDI ports (the real mouse rests over the 3D View and is not moved, so only the 
 - deck A: 2, 10 pushes, SYNC, 10 more, OUT -> the cursor at the SYNC, no longer moving;
 - deck A: 1 -> the free cursor grab (cursor_axis FREE); OUT -> back where it was;
 - deck A: CUP, CUP (vertex pick), platter, SYNC, platter, OUT -> the vertex recorded at SYNC.
+Task 57: every line also shows grab_changed / cursor_changed (SYNC lit only away from the record).
 Writes sync.json.
 
 Run from WSL (do not use the PC meanwhile):
@@ -78,7 +79,9 @@ def reset():
 
 
 def note(*items):
-    log.append(list(items) + ["error", st["s"].engine.last_error])
+    log.append(list(items) + ["SYNC lit: grab_changed", g.read_state("grab_changed"),
+                              "cursor_changed", g.read_state("cursor_changed"),
+                              "error", st["s"].engine.last_error])
     st["s"].engine.last_error = None
 
 

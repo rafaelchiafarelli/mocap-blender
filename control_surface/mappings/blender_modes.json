@@ -178,7 +178,12 @@
    "action": "grab_save",
    "when": {
     "grabbing": true
-   }
+   },
+   "flash_ms": 900,
+   "flash_blink": [
+    150,
+    150
+   ]
   },
   {
    "control": "SYNC L/C",
@@ -1233,7 +1238,12 @@
    "action": "cursor_save",
    "when": {
     "cursor_moving": true
-   }
+   },
+   "flash_ms": 900,
+   "flash_blink": [
+    150,
+    150
+   ]
   },
   {
    "control": "SYNC L/A",
@@ -1528,7 +1538,7 @@
   },
   {
    "control": "SYNC L/C",
-   "state": "grabbing",
+   "state": "grab_changed",
    "equals": true,
    "led": "on"
   },
@@ -1767,7 +1777,7 @@
   },
   {
    "control": "SYNC L/A",
-   "state": "cursor_moving",
+   "state": "cursor_changed",
    "equals": true,
    "led": "on"
   },

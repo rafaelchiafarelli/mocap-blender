@@ -3,7 +3,7 @@
 The DJ-Tech 4-Mix as an extension of Blender's interface: its controls run
 Blender commands, its LEDs show Blender's state. The add-on code is described
 file by file in [`CLAUDE.md`](CLAUDE.md); this page is the quick start for the
-next change. State on 2026-11-28: version 0.1.60, installed in the portable
+next change. State on 2026-11-28: version 0.1.61, installed in the portable
 Blender on G:.
 
 ## Use it
@@ -50,7 +50,7 @@ All of this comes from [`mappings/blender_modes.json`](mappings/blender_modes.js
 | Encoder, press | nothing (the camera view moved to CUE D) | — |
 | S1 VOL | sets `step`: 1 cm (bottom) to 10 cm (top); 1 cm until moved | — |
 | S2 VOL | the viewport grid (every 3D View's grid scale): 1 mm (bottom) to 10 m (top), 1-2-5 steps; "grid: 50 cm" shows for 1.5 s; untouched until moved. The grid of grid snapping, Shift+S "to grid" and Blender's own snapping | — |
-| SYNC (deck C), a move / scale / rotation running | records the position; the operation goes on from there (task 56) | on while it runs |
+| SYNC (deck C), a move / scale / rotation running | records the position; the operation goes on from there (task 56) | on only once the mouse or the platter moved it away from the record; blinks 3 times when it records (task 57) |
 | OUT (deck C), a tool on (a move / scale / rotation running, or RE / IN lit) | leaves and abandons: back to the last recorded position (the start if SYNC was not pressed), the tool off (task 56) | blinks while the tool is on |
 | SYNC (deck C), nothing running | cycles off → on → blinking → off; sets what the left platter does; on turns the other tools off | on / blinking |
 | Left platter, deck C, SYNC on | view up/down by `step`; in camera view: camera up/down | — |
@@ -74,7 +74,7 @@ All of this comes from [`mappings/blender_modes.json`](mappings/blender_modes.js
 | OUT (deck A), menu open | short: one level back (at the top, closes); held 0.5 s: closes | blinks while the menu is open |
 | SYNC (deck A), menu open | closes the menu from any level | on while the menu is open |
 | 1 / 2 / 3 / 4 (deck A) | moves the 3D cursor like deck C moves an object (task 56): free (the mouse in the view plane) / X / Y / Z, the mouse and the left platter (`step`); during it another number changes the axis, the same one does nothing; CUP / CUE / PLAY or IN (the Add menu) end it where it is; nothing while the Add menu or the settings are open | on while that axis runs |
-| SYNC (deck A), the 3D cursor moving (1–4, or the vertex pick) | records its position; the movement goes on (task 56) | on while it moves |
+| SYNC (deck A), the 3D cursor moving (1–4, or the vertex pick) | records its position; the movement goes on (task 56) | on only once it is away from the record; blinks 3 times when it records (task 57) |
 | OUT (deck A), the 3D cursor moving | leaves: the cursor back at the last recorded position (the start if SYNC was not pressed) | blinks while it moves |
 | SYNC / CUP / CUE / PLAY (deck A) | Blender's Snap menu (Shift+S), the 3D cursor: to Selected / to Active / to Grid / to World Origin (SYNC closes the Add menu first while it is open) | lit 1 s after it worked |
 | CUP (deck A) again while its LED is lit (3 s) | vertex pick: the left platter moves the 3D cursor from vertex to neighbouring vertex of the active mesh (~14 pulses each); SYNC records the vertex, OUT puts the cursor back at the recorded one and ends (task 56: CUP no longer ends it) | blinks while picking |

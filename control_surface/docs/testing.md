@@ -4,7 +4,7 @@ Three levels, from cheapest to the hardware.
 
 ## 1. pytest (every commit)
 
-From the `mocap-blender` root: `pytest -q` (175 tests + 1 skipped without numpy, 2026-11-28, ~1.5 s).
+From the `mocap-blender` root: `pytest -q` (177 tests + 1 skipped without numpy, 2026-11-28, ~1.5 s).
 
 | File | What |
 |---|---|
@@ -52,7 +52,7 @@ cd control_surface/tests/windowed
 | `check_add_from_menu.py` | the real deck A path: IN opens the Add menu (4-Mix window), Mesh › Circle / Cube / Circle picked with IN (the window closes, the object is added, its settings open); crashed in 0.1.54 |
 | `check_all_bindings.py` | validation round: every binding (see above) |
 | `check_all_add_items.py` | validation round: every Add menu item (see above) |
-| `check_sync_saves_out_abandons.py` | task 56 (replaces task 55's `check_sync_confirms.py`), platter only: IN 2 2 leaves the cube at 0°, a quarter turn → 90°; a 7° turn then 2 → back to 0°, quarter → 90°; SYNC at 7°, +5°, OUT → 7° and the tool off; SYNC at 7°, 2, quarter → 97°; scale and move back to the record on OUT; the same number in a move keeps it running; deck A: axis X grab, SYNC, OUT → the recorded cursor; 1 = FREE; vertex pick SYNC / OUT |
+| `check_sync_saves_out_abandons.py` | task 56 (replaces task 55's `check_sync_confirms.py`), platter only: IN 2 2 leaves the cube at 0°, a quarter turn → 90°; a 7° turn then 2 → back to 0°, quarter → 90°; SYNC at 7°, +5°, OUT → 7° and the tool off; SYNC at 7°, 2, quarter → 97°; scale and move back to the record on OUT; the same number in a move keeps it running; deck A: axis X grab, SYNC, OUT → the recorded cursor; 1 = FREE; vertex pick SYNC / OUT; task 57: every line also logs `grab_changed` / `cursor_changed` (SYNC lit) |
 | `check_delete_and_vertex_pick.py` | task 54: deck A's IN ends the cursor grab and the vertex pick, 3 does nothing with the Add menu open; through a Session with fake ports: delete expires after 5 s, another key disarms, arm on A / delete on D; CUP vertex pick walks the cube's corners; task 51: the second CUP counts only while CUP is lit (Object Mode), deck A CUP/CUE/PLAY/SHIFT+CUP end the cursor grab, SYNC keeps it; task 56: CUP during the pick does nothing, OUT puts the cursor back where the pick started |
 
 **Validation round** (task 53) — run it before handing a version over:

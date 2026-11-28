@@ -1,6 +1,6 @@
 # control_surface — software specification
 
-State: version 0.1.60, 2026-11-28. This page describes what the add-on does
+State: version 0.1.61, 2026-11-28. This page describes what the add-on does
 and how it is built. What each button does today, in one table, is in
 [`../README.md`](../README.md) and, in Portuguese, in
 [`../acoes-4mix.md`](../acoes-4mix.md). The file-by-file as-built notes are in
@@ -109,14 +109,16 @@ the manual (`CUE A`, `S1 VOL`, `NAVIGATION`) and, on the decks,
 
 - `device`: the profile to load.
 - `bindings`: `{control, event, operator | action, args?, call?, when?,
-  flash_ms?, scale?}`.
+  flash_ms?, flash_blink?, scale?}`.
   - `operator`: any `bpy.ops` id, run in a 3D View context
     (`run_operator`), `call` = `EXEC_DEFAULT` (default) or `INVOKE_DEFAULT`.
   - `action`: a name in `ACTIONS` (§8), the add-on's own Python functions.
   - `when`: `{state: value}`; every one must match.
   - **For one control event only the first binding (file order) whose
     `when` matches runs**, so a later binding without `when` is "otherwise".
-  - `flash_ms`: the button's LED is lit that long after the binding worked.
+  - `flash_ms`: the button's LED is lit that long after the binding worked;
+    with `flash_blink: [on_ms, off_ms]` it blinks instead (task 57: SYNC's
+    3 blinks when it records, 900 ms at 150/150).
   - `scale`: the numeric `args` are multiplied by that scale's value.
   - `event: "value"`: an absolute control passes `value=` to an action.
 - `indicators`: `{control, state, equals, led: on|blink, on_ms?, off_ms?,
@@ -183,6 +185,7 @@ mapping's toggles), usable in `when` and in indicators:
 | `grabbing`, `grab_axis`, `grab_snap` | running grab of the selection, its axis, 90° mode | `grab.py` |
 | `tool_on` | true/false: a grab of the selection, or scale/rotate armed (OUT L/C blinks) | `grab.py` |
 | `cursor_grabbing`, `cursor_moving` | true/false: the 3D cursor's grab; its grab or the vertex pick (OUT L/A blinks) | deck A |
+| `grab_changed`, `cursor_changed` | true/false: the grab (or the vertex pick) is away from its record — SYNC lit (task 57) | `grab.changed()`, deck A |
 | `scale_mode`, `rotate_mode` | OFF, ARMED, RUNNING | `grab.py` |
 | `cage`, `sync_mode` | true/false; off, on, blink | `grab.py` |
 | `delete_armed` | true/false | first OUT press (any deck, no menu open) |
@@ -225,8 +228,9 @@ the view or the camera), MOVE (1 free / 2 X / 3 Y / 4 Z), SCALE (RE) and
 ROTATE (IN). Turning one on turns the others off and confirms a running grab
 where it is. **SYNC records, OUT leaves** (task 56, replacing task 55's SYNC
 = confirm): with a grab running (move, scale, rotation, the extrusion) SYNC
-records the current state and the grab goes on from there (lit while it
-runs); OUT (state `tool_on`: a grab of the selection, or RE/IN armed; it
+records the current state and the grab goes on from there (lit only while
+the grab is away from its record, `grab_changed` / `cursor_changed`; it blinks
+3 times when it records, a `flash_blink` flash, task 57); OUT (state `tool_on`: a grab of the selection, or RE/IN armed; it
 blinks) puts the last record back — the start if SYNC was not pressed — and
 turns the tool off. With no grab SYNC cycles the view's SYNC as before. On
 deck A the same SYNC/OUT apply to the 3D cursor (state `cursor_moving`: its
