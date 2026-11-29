@@ -7,7 +7,7 @@ actions, and LEDs show Blender's state, whoever changed it. Plan:
 
 **Entry points:**
 - In Blender: the **DJ-Tech** tab in the 3D View sidebar (N panel), with
-  Connect / Disconnect (`blender_glue.py:1377`).
+  Connect / Disconnect (`blender_glue.py:1411`).
 - `register()` / `unregister()` in `__init__.py`.
 - Pure Python: `Profile.load` (`profile.py:94`), `Mapping.load`
   (`engine.py:74`), `Engine` (`engine.py:162`).
@@ -401,10 +401,10 @@ Blender state → LED messages to the controller.
   callback on a WinMM thread) and `MidiOut` (`winmm.py:125`). Short messages
   only.
 - `blender_glue.py` — the Blender side:
-  - **`Session`** (`blender_glue.py:1111`) loads mapping + profile, validates
+  - **`Session`** (`blender_glue.py:1136`) loads mapping + profile, validates
     the mapping against `STATES` and `ACTIONS`, finds and opens the ports by
     `port_name_contains`, builds the `Engine`, and starts the intro unless
-    `intro=False` (`blender_glue.py:1168`). `key` = the mapping's file stem,
+    `intro=False` (`blender_glue.py:1193`). `key` = the mapping's file stem,
     `status` its panel text; `tick()` sets `_current` around `_tick()`. The
     engine gets `run_op` / `run_act`, which wrap `run_operator` /
     `run_action` in `targets.acting_on(device)` (task 6: a device with pins
@@ -527,7 +527,7 @@ Blender state → LED messages to the controller.
     clear (`control_surface.pin`, task 6) and the deleted pins, and also
     shows the layer states; "Overlay in the 3D View" (`control_surface.overlay`,
     task 10) above the boxes; the layer states
-    (`blender_glue.py:1509`), the scales in cm (`blender_glue.py:1528`) and
+    (`blender_glue.py:1543`), the scales in cm (`blender_glue.py:1562`) and
     the viewport grid.
 - `devices/dj_tech_4mix.json` — DJ-Tech 4-Mix profile: 170 controls
   (125 buttons, 30 absolute CCs, 9 relative controls, 4 lights, 2 meters),
@@ -780,7 +780,7 @@ Blender state → LED messages to the controller.
 
 - **Threads:** WinMM calls `MidiIn`'s callback on its own thread. The callback
   only puts the message on a queue. `bpy` is touched only from the timer, on
-  the main thread (`blender_glue.py:1204`).
+  the main thread (`blender_glue.py:1229`).
 - **First match wins:** for one control event only one binding runs, so a
   binding with a `when` placed before one without acts as "if … otherwise"
   (e.g. CUE C: in Right view go Left, otherwise go Right).
@@ -815,8 +815,16 @@ Blender state → LED messages to the controller.
   it; `Session.tick` calls `Engine.set_active`. Inactive: layers, scales and
   knob gates followed, no binding runs, nothing is sent; on return every LED
   is resent. Injected ports (tests) are always active.
+- **Crash diagnostics** (0.1.64): connecting turns on Python's
+  `faulthandler` (`_fault_on`, all threads) into
+  `%TEMP%\control_surface_fault.log`, off when the last device disconnects
+  (`_fault_off`). Why: on 2026-11-29, with the 4-Mix and the Arduino
+  connected in the opensew Blender, Blender crashed executing address 0x2B
+  ~1.5 min after Connect all, with no Python stack in its crash file; the
+  suspect is a WinMM callback thread (two devices at once is new in
+  0.1.62). Open, not reproduced yet.
 - **Exclusive ports** (older Windows MIDI stack): a Windows MIDI port opens in one program at a time.
-  Disconnect (or disabling the add-on, `blender_glue.py:1543`) releases it.
+  Disconnect (or disabling the add-on, `blender_glue.py:1577`) releases it.
   While another program holds it, Connect reports "port in use".
 - **`bpy.ops` from the timer makes no undo step** and does not register the
   operator (no Adjust Last Operation panel) unless called with its undo

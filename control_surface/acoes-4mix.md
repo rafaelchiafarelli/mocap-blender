@@ -1,4 +1,4 @@
-# DJ-Tech 4-Mix no Blender — ações (add-on control_surface 0.1.63)
+# DJ-Tech 4-Mix no Blender — ações (add-on control_surface 0.1.64)
 
 Atualizado em 2026-11-29 (Arduino, painel e telas). "Object" e "Edit" indicam o modo do Blender em que a
 ação funciona; "—" = sem efeito nesse modo.
@@ -120,7 +120,7 @@ ação funciona; "—" = sem efeito nesse modo.
 
 ## Arduino Micro (controles globais, sem LEDs)
 
-Mapeamento de 2026-11-29 (0.1.63, Rafael). Gire os encoders devagar: o firmware
+Mapeamento de 2026-11-29 (0.1.64, Rafael). Gire os encoders devagar: o firmware
 perde pulsos quando gira rápido (um passo = 4 mensagens líquidas).
 
 | # | Controle | Ação | Comando |

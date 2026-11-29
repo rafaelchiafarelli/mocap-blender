@@ -1075,6 +1075,31 @@ def owner_file(device):
         return OWNER_FILE
     return os.path.join(tempfile.gettempdir(), f"control_surface_owner_{device}.txt")
 DEBUG_LOG = os.path.join(tempfile.gettempdir(), "control_surface_midi.log")
+FAULT_LOG = os.path.join(tempfile.gettempdir(), "control_surface_fault.log")
+_fault_file = None  # kept open while connected: faulthandler writes into it on a crash
+
+
+def _fault_on():
+    """On a hard crash (access violation, also in a WinMM callback thread) Python's
+    faulthandler writes every thread's Python stack to FAULT_LOG (0.1.64, after the
+    crash of 2026-11-29 with two devices: Blender's own crash file had no Python stack)."""
+    global _fault_file
+    import faulthandler
+    if _fault_file is None:
+        _fault_file = open(FAULT_LOG, "a", encoding="utf-8")
+    _fault_file.write(f"--- faulthandler on, pid {os.getpid()}, {time.strftime('%Y-%m-%d %H:%M:%S')}, "
+                      f"devices {sorted(_sessions)}\n")
+    _fault_file.flush()
+    faulthandler.enable(file=_fault_file, all_threads=True)
+
+
+def _fault_off():
+    global _fault_file
+    import faulthandler
+    if _fault_file is not None:
+        faulthandler.disable()
+        _fault_file.close()
+        _fault_file = None
 
 
 def _foreground_is_me():
@@ -1328,6 +1353,10 @@ def connect(mapping_path=DEFAULT_MAPPING, **kwargs):
     s = Session(mapping_path=mapping_path, **kwargs)
     _sessions[s.key] = s
     _status.pop(s.key, None)
+    try:
+        _fault_on()
+    except Exception as e:  # diagnostics only: never block a connect
+        print(f"control_surface: faulthandler: {e}")
     if not bpy.app.timers.is_registered(_timer):
         bpy.app.timers.register(_timer, first_interval=0.0, persistent=True)
     return s
@@ -1350,6 +1379,11 @@ def disconnect(key=None):
                 print(f"control_surface: closing the {k} window: {e}")
     if not _sessions and bpy.app.timers.is_registered(_timer):
         bpy.app.timers.unregister(_timer)
+    if not _sessions:
+        try:
+            _fault_off()
+        except Exception as e:
+            print(f"control_surface: faulthandler: {e}")
 
 
 def connect_all():

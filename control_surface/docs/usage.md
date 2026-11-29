@@ -102,6 +102,10 @@ closes the menus like SYNC; moving the mouse away or Alt+Tab does not.
 
 ## Troubleshooting
 
+- **Blender crashed while connected:** send `%TEMP%\control_surface_fault.log`
+  (every thread's Python stack at the crash, written since 0.1.64) together
+  with Blender's `<file>.crash.txt`.
+
 | Symptom | Likely cause |
 |---|---|
 | "not found" on Connect | the 4-Mix is not plugged in, or its port name changed (`port_name_contains` in the profile) |
