@@ -120,7 +120,7 @@ ação funciona; "—" = sem efeito nesse modo.
 
 ## Arduino Micro (controles globais, sem LEDs)
 
-Mapeamento de 2026-11-29 (0.1.65, Rafael). Gire os encoders devagar: o firmware
+Mapeamento de 2026-11-29 (0.1.63, Rafael). Gire os encoders devagar: o firmware
 perde pulsos quando gira rápido (um passo = 4 mensagens líquidas).
 
 | # | Controle | Ação | Comando |
