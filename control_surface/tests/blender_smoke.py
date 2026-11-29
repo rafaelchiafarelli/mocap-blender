@@ -117,8 +117,32 @@ for _ in range(4):
 assert blender_glue._key_interpolation() == "SINE", (blender_glue._key_interpolation(), s.engine.last_error)
 key(0x07)  # ENC 3 push: easing
 assert blender_glue._key_easing() == "EASE_IN", s.engine.last_error
+
+# Several devices at once (multi-device task 2): the 4-Mix (test mapping) joins the
+# Arduino; both act, the 4-Mix drives its LEDs; disconnecting one leaves the other.
+fin4, fout4 = FakeIn(), FakeOut()
+s4 = blender_glue.connect(mapping_path=CUE, midi_in=fin4, midi_out=fout4, intro=False)
+assert set(blender_glue._sessions) == {"arduino_micro", "modes_cue_leds"}, blender_glue._sessions
+assert blender_glue.session_for("arduino_micro") is s and blender_glue.session_for("dj_tech_4mix") is s4
+blender_glue._timer()
+s4.queue.put((0x90, 0x2A, 0x7F))  # A: Edit Mode
+f1 = bpy.context.scene.frame_current
+for _ in range(4):
+    s.queue.put((0x81, 0x01, 0x40))  # ENC 1 ccw: one frame back
+blender_glue._timer()
+assert cube.mode == "EDIT" and bpy.context.scene.frame_current == f1 - 1, (cube.mode, bpy.context.scene.frame_current)
+blender_glue._timer()
+assert (0x90, CUE_A, 127) in fout4.sent, fout4.sent
+blender_glue.disconnect("modes_cue_leds")
+assert fin4.closed and fout4.closed and not fin.closed
+assert list(blender_glue._sessions) == ["arduino_micro"]
+for _ in range(4):
+    s.queue.put((0x91, 0x01, 0x40))
+blender_glue._timer()
+assert bpy.context.scene.frame_current == f1, bpy.context.scene.frame_current
+bpy.ops.object.mode_set(mode="OBJECT")
 control_surface.unregister()
-assert fin.closed and fout.closed
+assert fin.closed and fout.closed and not blender_glue._sessions
 
 ins, outs = winmm.list_ports()
 print("WinMM ports:", ins, outs)

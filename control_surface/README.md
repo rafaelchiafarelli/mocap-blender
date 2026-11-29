@@ -11,8 +11,9 @@ Blender on G:.
 1. Plug in the 4-Mix. Close any other program that uses it (VirtualDJ, a test
    script): a Windows MIDI port opens in one program at a time.
 2. Open Blender with `G:\mocap-studio-downloads\review\2026-11-20\abrir_blender_5.2.2.bat`.
-3. In the 3D View press N, open the **DJ-Tech** tab and click **Connect**.
-   The LEDs play the intro, about 1.3 s.
+3. In the 3D View press N, open the **DJ-Tech** tab and click **Connect all**
+   (or Connect in one controller's box; multi-device task 2). The 4-Mix's
+   LEDs play the intro, about 1.3 s.
 4. The panel shows:
    - the status;
    - `deck_left`/`deck_right` (`UNKNOWN` until a deck switch or any control

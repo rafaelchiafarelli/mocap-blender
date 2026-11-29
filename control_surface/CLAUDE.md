@@ -7,7 +7,7 @@ actions, and LEDs show Blender's state, whoever changed it. Plan:
 
 **Entry points:**
 - In Blender: the **DJ-Tech** tab in the 3D View sidebar (N panel), with
-  Connect / Disconnect (`blender_glue.py:1142`).
+  Connect / Disconnect (`blender_glue.py:1206`).
 - `register()` / `unregister()` in `__init__.py`.
 - Pure Python: `Profile.load` (`profile.py:93`), `Mapping.load`
   (`engine.py:73`), `Engine` (`engine.py:155`).
@@ -349,26 +349,36 @@ Blender state → LED messages to the controller.
   callback on a WinMM thread) and `MidiOut` (`winmm.py:125`). Short messages
   only.
 - `blender_glue.py` — the Blender side:
-  - **`Session`** (`blender_glue.py:997`) loads mapping + profile, validates
+  - **`Session`** (`blender_glue.py:1008`) loads mapping + profile, validates
     the mapping against `STATES` and `ACTIONS`, finds and opens the ports by
     `port_name_contains`, builds the `Engine`, and starts the intro unless
-    `intro=False` (`blender_glue.py:1041`).
-  - **The timer:** a `bpy.app.timers` tick every 20 ms
-    (`blender_glue.py:25`) drains the input queue and updates the LEDs.
-  - **`STATES`** (`blender_glue.py:93`):
-    - `object_mode` (`blender_glue.py:29`);
-    - `view_perspective` (`blender_glue.py:39`): `PERSP` / `ORTHO` /
+    `intro=False` (`blender_glue.py:1054`). `key` = the mapping's file stem,
+    `status` its panel text; `tick()` sets `_current` around `_tick()`.
+  - **Several devices** (multi-device task 2): `_sessions` (mapping stem →
+    Session), `MAPPINGS` (the bundled ones, the panel's rows), `_status`
+    (text of a row not connected), `session_for(device)`, `connect
+    (mapping_path)` (replaces only that key), `disconnect(key=None)` (one, or
+    all), `connect_all()` (every plugged-in bundled mapping, errors per row);
+    owner file per device (`owner_file`; the 4-Mix keeps
+    `control_surface_owner.txt`); `step_value()` reads the running session's
+    `step` (decision D3), `_cup_lit` the 4-Mix's session.
+  - **The timer:** one `bpy.app.timers` tick every 20 ms
+    (`blender_glue.py:26`) for every session: drains its input queue and
+    updates its LEDs; an exception goes to that session's `status`.
+  - **`STATES`** (`blender_glue.py:94`):
+    - `object_mode` (`blender_glue.py:30`);
+    - `view_perspective` (`blender_glue.py:40`): `PERSP` / `ORTHO` /
       `CAMERA` of the first 3D View, or `NONE`;
-    - `view_axis` (`blender_glue.py:53`): which of `AXIS_VIEWS`
-      (`blender_glue.py:46`) the first 3D View looks along, else `NONE`
+    - `view_axis` (`blender_glue.py:54`): which of `AXIS_VIEWS`
+      (`blender_glue.py:47`) the first 3D View looks along, else `NONE`
       (also `NONE` in camera view);
     - `orbit_selection`: Preferences → Navigation → Orbit Around
       Selection (`True`/`False`).
-  - **`ACTIONS`** (`blender_glue.py:849`):
-    - `camera_move(x, y, forward)` (`blender_glue.py:131`) moves the scene
+  - **`ACTIONS`** (`blender_glue.py:853`):
+    - `camera_move(x, y, forward)` (`blender_glue.py:132`) moves the scene
       camera in metres along its own right/up axes and its view direction (a
       dolly; the lens is not touched);
-    - `view_move(x, y)` (`blender_glue.py:142`) moves the first 3D View's
+    - `view_move(x, y)` (`blender_glue.py:143`) moves the first 3D View's
       centre in metres along the view's right/up (the same directions as
       `view_pan` PANRIGHT/PANUP);
     - `view_projection(type)` sets the first 3D View to `ORTHO`/`PERSP`
@@ -429,7 +439,7 @@ Blender state → LED messages to the controller.
     - `orbit_selection_toggle()` flips Orbit Around Selection. Actions, not
       `wm.context_set_enum`/`wm.context_toggle`: those return
       `{'CANCELLED'}` for non-undo data and would show as an error.
-  - **`run_operator()`** (`blender_glue.py:929`) runs an operator with a
+  - **`run_operator()`** (`blender_glue.py:933`) runs an operator with a
     3D View context override and the `call` execution context; `undo=True`
     passes bpy.ops' undo flag, with the window but no area in the context
     (task 52; a registered operator lays out Blender's Adjust Last Operation
@@ -439,8 +449,10 @@ Blender state → LED messages to the controller.
     panel is laid out on the next redraw; only `add_config.run` uses it —
     the other bindings make no undo step, bug
     `initiatives/bugs/epics/control-surface/tasks/1-controller-operators-make-no-undo-step.md`).
-  - **Operators and panel:** the panel also shows the layer states
-    (`blender_glue.py:1197`), the scales in cm (`blender_glue.py:1203`) and
+  - **Operators and panel:** Connect / Disconnect / Debug take a `mapping`
+    (stem; empty = all, "Connect all"); the panel has a box per device with
+    its status, standby, debug button, and also shows the layer states
+    (`blender_glue.py:1289`), the scales in cm (`blender_glue.py:1296`) and
     the viewport grid.
 - `devices/dj_tech_4mix.json` — DJ-Tech 4-Mix profile: 170 controls
   (125 buttons, 30 absolute CCs, 9 relative controls, 4 lights, 2 meters),
@@ -652,6 +664,9 @@ Blender state → LED messages to the controller.
     - runs A/B/C on a cube and D on an armature with fake ports (D on a mesh
       must fail into `last_error`);
     - checks that unregister releases the ports and turns the LEDs off;
+    - (task 2) connects the 4-Mix test mapping next to the Arduino: both act
+      in one timer tick, the 4-Mix drives its LEDs, disconnecting it leaves
+      the Arduino working, unregister closes both;
     - connects the Arduino mapping with fake ports: ENC 1 steps the frame
       (8 messages = 2 frames), BTN 1 keys the cube, ENC 3 sets SINE, its
       push EASE_IN;
@@ -676,7 +691,7 @@ Blender state → LED messages to the controller.
 
 - **Threads:** WinMM calls `MidiIn`'s callback on its own thread. The callback
   only puts the message on a queue. `bpy` is touched only from the timer, on
-  the main thread (`blender_glue.py:1076`).
+  the main thread (`blender_glue.py:1090`).
 - **First match wins:** for one control event only one binding runs, so a
   binding with a `when` placed before one without acts as "if … otherwise"
   (e.g. CUE C: in Right view go Left, otherwise go Right).
@@ -712,7 +727,7 @@ Blender state → LED messages to the controller.
   knob gates followed, no binding runs, nothing is sent; on return every LED
   is resent. Injected ports (tests) are always active.
 - **Exclusive ports** (older Windows MIDI stack): a Windows MIDI port opens in one program at a time.
-  Disconnect (or disabling the add-on, `blender_glue.py:1218`) releases it.
+  Disconnect (or disabling the add-on, `blender_glue.py:1309`) releases it.
   While another program holds it, Connect reports "port in use".
 - **`bpy.ops` from the timer makes no undo step** and does not register the
   operator (no Adjust Last Operation panel) unless called with its undo

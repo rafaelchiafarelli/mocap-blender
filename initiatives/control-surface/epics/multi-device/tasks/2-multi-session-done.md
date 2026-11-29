@@ -1,6 +1,8 @@
 ## 2. Several control surfaces at once
 
-- **Status:** planned.
+- **Status:** done (2026-11-29, add-on 0.1.62, branch `2-multi-session`;
+  done before the spike because the Arduino is used next to the 4-Mix, and
+  task 6 depends on it).
 - **Depends on:** task 1 (a second real device; the code itself is tested
   with fake ports).
 - **Contract:**
@@ -8,10 +10,9 @@
     drive several at once, each with its own role.
   - Delivers:
     - One `Session` per connected device, each with its own profile, mapping,
-      engine, LEDs and MIDI ports. Today there is one module-level
-      `_session` (`blender_glue.py:1106`) that the actions also read
-      (`blender_glue.py:342`, `blender_glue.py:465`); those reads go to the
-      session whose event is running.
+      engine, LEDs and MIDI ports. Before, one module-level `_session` was
+      also read by the actions (the CUP window, `step_value`); those reads go
+      to the session whose event is running.
     - A device list: which profile goes with which mapping, and which port
       (by name; for two identical devices, by order or a chosen port,
       decision D2), saved in Blender's config folder like the 4-Mix window
@@ -34,3 +35,10 @@
 - **Tests:** pytest with two fake port pairs: both decode, both drive LEDs,
   disconnecting one leaves the other; the current suite unchanged with one
   device.
+- **As built (2026-11-29):** `_sessions` keyed by the mapping's file stem,
+  `MAPPINGS` = the bundled mappings as the panel's rows (no saved device list
+  yet: one row per bundled mapping is enough for one 4-Mix and one Arduino;
+  the saved list comes with D2, two identical devices), `connect_all()`,
+  `disconnect(key)`, owner file per device, `_current` for the running
+  session, a panel box per device. Tested in the Blender smoke test with two
+  fake port pairs. D2 still open (not needed with one of each device).

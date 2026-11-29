@@ -20,17 +20,20 @@ Blender on G: (open it with `G:\mocap-studio-downloads\review\2026-11-20\abrir_b
 
 ## Connect
 
-1. Plug the 4-Mix in by USB.
-2. In the 3D View press **N**, open the **DJ-Tech** tab, click **Connect**.
-   The LEDs play the intro (~1.3 s).
-3. The panel shows the status, the decks (`UNKNOWN` until a deck switch or a
-   control on that side is used), SHIFT, the tools, `step` and the last
-   error.
-4. **Disconnect** (or closing Blender) releases the ports and turns the LEDs
-   off.
+1. Plug the controllers in by USB (the 4-Mix, the Arduino Micro board).
+2. In the 3D View press **N**, open the **DJ-Tech** tab. It has a box per
+   controller; click **Connect all** (every plugged-in one) or a box's
+   **Connect**. The 4-Mix's LEDs play the intro (~1.3 s); the Arduino has
+   no LEDs.
+3. Each box shows its status, the 4-Mix's decks (`UNKNOWN` until a deck
+   switch or a control on that side is used), SHIFT, the tools, `step` and
+   the last error.
+4. A box's ✕ (or **Disconnect all**, or closing Blender) releases its ports
+   and turns its LEDs off; the other controllers go on.
 
-Two Blenders can be connected at once: the one focused last owns the
-controller; the other shows "Standby" and does nothing until it is clicked.
+Two Blenders can be connected at once: per controller, the one focused last
+owns it; the other shows "Standby" in that box and does nothing with it until
+its window is clicked.
 
 ## Daily use, in short
 

@@ -5,6 +5,7 @@ bpy.app timer (every 20 ms, main thread) drains it into the engine and drives
 the LEDs, because bpy must not be called from other threads.
 """
 
+import json
 import os
 import queue
 import tempfile
@@ -338,8 +339,9 @@ def _cursor_grab_end():
 
 def _cup_lit(now):
     """The second CUP counts while the first one's LED is still lit (task 51)."""
-    if _session is not None:
-        return _session.engine.flashing(CUP_CONTROL)
+    s = session_for("dj_tech_4mix")
+    if s is not None:
+        return s.engine.flashing(CUP_CONTROL)
     return now - _cup_at <= CUP_AGAIN_S
 
 
@@ -459,10 +461,12 @@ def _grid_note_check():
 
 
 def step_value():
-    """The `step` scale (S1 VOL), 0.01 m without a session."""
-    if _session is None:
-        return 0.01
-    return _session.engine.scales.get("step", 0.01)
+    """The `step` scale of the session whose event is running, else of any session that
+    has one (the 4-Mix's S1 VOL), else 1 cm. Each device keeps its own step (decision D3)."""
+    for s in ([_current] if _current is not None else []) + list(_sessions.values()):
+        if "step" in s.engine.scales:
+            return s.engine.scales["step"]
+    return 0.01
 
 
 class CONTROLSURFACE_OT_cursor_to_mouse(bpy.types.Operator):
@@ -959,7 +963,14 @@ def run_operator(name, args, call="EXEC_DEFAULT", undo=False):
 # 2026-11-21), so two connected Blenders would both act and both drive the
 # LEDs. The controller belongs to the Blender that was focused last: each one
 # writes its pid to a shared file when its window is in the foreground.
-OWNER_FILE = os.path.join(tempfile.gettempdir(), "control_surface_owner.txt")
+OWNER_FILE = os.path.join(tempfile.gettempdir(), "control_surface_owner.txt")  # the 4-Mix's
+
+
+def owner_file(device):
+    """One owner file per device (multi-device task 2); the 4-Mix keeps the old name."""
+    if device == "dj_tech_4mix":
+        return OWNER_FILE
+    return os.path.join(tempfile.gettempdir(), f"control_surface_owner_{device}.txt")
 DEBUG_LOG = os.path.join(tempfile.gettempdir(), "control_surface_midi.log")
 
 
@@ -976,17 +987,17 @@ def _foreground_is_me():
         return True
 
 
-def owner_is_me():
+def owner_is_me(path=OWNER_FILE):
     """Claim the controller when focused; True if this Blender owns it."""
     me = str(os.getpid())
     try:
-        with open(OWNER_FILE, encoding="ascii") as f:
+        with open(path, encoding="ascii") as f:
             owner = f.read().strip()
     except OSError:
         owner = ""
     if owner != me and (_foreground_is_me() or not owner):
         try:
-            with open(OWNER_FILE, "w", encoding="ascii") as f:
+            with open(path, "w", encoding="ascii") as f:
                 f.write(me)
             owner = me
         except OSError:
@@ -1021,7 +1032,9 @@ class Session:
             self.port_names = (ins[i], outs[o])
         self.midi_in, self.midi_out = midi_in, midi_out
         # Injected ports (tests) never share the controller with another Blender.
-        self.owner = owner_is_me if self.port_names != ("", "") else (lambda: True)
+        self.key = Path(mapping_path).stem  # the session's name: its mapping file
+        path = owner_file(mapping.device)
+        self.owner = (lambda: owner_is_me(path)) if self.port_names != ("", "") else (lambda: True)
 
         self.debug = None  # an open log file while debugging
         self._debug_state = None
@@ -1040,6 +1053,7 @@ class Session:
         if intro:
             self.engine.start_intro()
         self.device = profile.device
+        self.status = f"Connected: {profile.device}"
 
     def _log(self, kind, m, extra=""):
         if self.debug is None:
@@ -1074,6 +1088,14 @@ class Session:
             self.debug.flush()
 
     def tick(self):
+        global _current
+        _current = self
+        try:
+            self._tick()
+        finally:
+            _current = None
+
+    def _tick(self):
         self.engine.set_active(self.owner())
         for _ in range(MAX_MESSAGES_PER_TICK):
             try:
@@ -1103,53 +1125,103 @@ class Session:
             self.midi_out.close()
 
 
-_session = None
-_status = "Disconnected"
+# Several control surfaces at once (multi-device task 2): one Session per
+# connected mapping, keyed by the mapping's file name; one timer ticks them all.
+MAPPINGS = (HERE / "mappings" / "blender_modes.json", HERE / "mappings" / "arduino_micro.json")
+_sessions = {}   # mapping file stem -> Session
+_status = {}     # mapping file stem -> status text of a mapping not connected (last error)
+_current = None  # the Session whose tick is running (actions read its scales)
+
+
+def sessions():
+    return list(_sessions.values())
+
+
+def session_for(device):
+    """The connected session of a device (mapping `device`, e.g. dj_tech_4mix), or None."""
+    return next((s for s in _sessions.values() if s.engine.mapping.device == device), None)
 
 
 def _timer():
-    global _status
-    if _session is None:
+    if not _sessions:
         return None
-    try:
-        _session.tick()
-    except Exception as e:  # keep Blender alive; show it in the panel
-        _status = f"Error: {e}"
+    for s in list(_sessions.values()):
+        try:
+            s.tick()
+        except Exception as e:  # keep Blender and the other devices alive; show it in the panel
+            s.status = f"Error: {e}"
     return TICK_S
 
 
-def connect(**kwargs):
-    global _session, _status
-    disconnect()
-    _knob_anchor.clear()
-    _session = Session(**kwargs)
-    _status = f"Connected: {_session.device}"
+def connect(mapping_path=DEFAULT_MAPPING, **kwargs):
+    """Connect one mapping's device; the other connected devices go on."""
+    key = Path(mapping_path).stem
+    disconnect(key)
+    if key == DEFAULT_MAPPING.stem or Mapping.load(mapping_path).device == "dj_tech_4mix":
+        _knob_anchor.clear()
+    s = Session(mapping_path=mapping_path, **kwargs)
+    _sessions[s.key] = s
+    _status.pop(s.key, None)
     if not bpy.app.timers.is_registered(_timer):
         bpy.app.timers.register(_timer, first_interval=0.0, persistent=True)
-    return _session
+    return s
 
 
-def disconnect():
-    global _session, _status
-    if bpy.app.timers.is_registered(_timer):
+def disconnect(key=None):
+    """Disconnect one session (by mapping file stem), or all of them."""
+    keys = list(_sessions) if key is None else [key]
+    for k in keys:
+        s = _sessions.pop(k, None)
+        if s is not None:
+            try:
+                s.close()
+            finally:
+                _status[k] = "Disconnected"
+    if not _sessions and bpy.app.timers.is_registered(_timer):
         bpy.app.timers.unregister(_timer)
-    if _session is not None:
-        s, _session = _session, None
-        s.close()
-    _status = "Disconnected"
+
+
+def connect_all():
+    """Connect every bundled mapping whose device is plugged in; returns the errors."""
+    errors = []
+    for path in MAPPINGS:
+        if path.stem in _sessions:
+            continue
+        try:
+            connect(mapping_path=path)
+        except Exception as e:
+            _status[path.stem] = f"Error: {e}"
+            errors.append(f"{path.stem}: {e}")
+    return errors
+
+
+def _mapping_device(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)["device"]
+    except (OSError, ValueError, KeyError):
+        return path.stem
 
 
 class CONTROLSURFACE_OT_connect(bpy.types.Operator):
     bl_idname = "control_surface.connect"
     bl_label = "Connect"
-    bl_description = "Open the controller's MIDI ports and start the mapping"
+    bl_description = "Open the controller's MIDI ports and start its mapping (empty: every plugged-in controller)"
+
+    mapping: bpy.props.StringProperty(default="")  # a mapping file stem; empty = all
 
     def execute(self, context):
-        global _status
+        if not self.mapping:
+            errors = connect_all()
+            if not _sessions:
+                self.report({"ERROR"}, "; ".join(errors) or "no controller")
+                return {"CANCELLED"}
+            return {"FINISHED"}
+        path = next((p for p in MAPPINGS if p.stem == self.mapping), None)
         try:
-            connect()
+            connect(mapping_path=path or DEFAULT_MAPPING)
         except Exception as e:
-            _status = f"Error: {e}"
+            _status[self.mapping] = f"Error: {e}"
             self.report({"ERROR"}, str(e))
             return {"CANCELLED"}
         return {"FINISHED"}
@@ -1158,10 +1230,12 @@ class CONTROLSURFACE_OT_connect(bpy.types.Operator):
 class CONTROLSURFACE_OT_disconnect(bpy.types.Operator):
     bl_idname = "control_surface.disconnect"
     bl_label = "Disconnect"
-    bl_description = "Turn the LEDs off and release the MIDI ports"
+    bl_description = "Turn the LEDs off and release the MIDI ports (empty: every controller)"
+
+    mapping: bpy.props.StringProperty(default="")
 
     def execute(self, context):
-        disconnect()
+        disconnect(self.mapping or None)
         return {"FINISHED"}
 
 
@@ -1170,9 +1244,12 @@ class CONTROLSURFACE_OT_debug(bpy.types.Operator):
     bl_label = "Debug log"
     bl_description = "Log every MIDI message in and out, and the tool states, to %TEMP%/control_surface_midi.log"
 
+    mapping: bpy.props.StringProperty(default="")
+
     def execute(self, context):
-        if _session is not None:
-            _session.set_debug(_session.debug is None)
+        s = _sessions.get(self.mapping)
+        if s is not None:
+            s.set_debug(s.debug is None)
         return {"FINISHED"}
 
 
@@ -1183,28 +1260,42 @@ class CONTROLSURFACE_PT_panel(bpy.types.Panel):
     bl_category = "DJ-Tech"
 
     def draw(self, context):
-        col = self.layout.column()
-        col.label(text=_status)
-        if _session is not None and not _session.engine.active:
-            col.label(text="Standby: another Blender has the controller (click here to take it)", icon="PAUSE")
-        if _session is None:
-            col.operator(CONTROLSURFACE_OT_connect.bl_idname, icon="PLUGIN")
-        else:
-            col.operator(CONTROLSURFACE_OT_disconnect.bl_idname, icon="CANCEL")
-            col.operator(CONTROLSURFACE_OT_debug.bl_idname,
-                         text="Debug log: ON (click to stop)" if _session.debug else "Debug log: off",
-                         icon="REC" if _session.debug else "TEXT")
-            layers = _session.engine.layers
+        layout = self.layout
+        row = layout.row(align=True)
+        row.operator(CONTROLSURFACE_OT_connect.bl_idname, text="Connect all", icon="PLUGIN").mapping = ""
+        row.operator(CONTROLSURFACE_OT_disconnect.bl_idname, text="Disconnect all", icon="CANCEL").mapping = ""
+        keys = [p.stem for p in MAPPINGS] + [k for k in _sessions if k not in {p.stem for p in MAPPINGS}]
+        for key in keys:
+            s = _sessions.get(key)
+            box = layout.box()
+            col = box.column()
+            head = col.row(align=True)
+            name = s.device if s else _mapping_device(next((p for p in MAPPINGS if p.stem == key), Path(key)))
+            head.label(text=name, icon="LINKED" if s else "UNLINKED")
+            if s is None:
+                head.operator(CONTROLSURFACE_OT_connect.bl_idname, text="Connect", icon="PLUGIN").mapping = key
+                col.label(text=_status.get(key, "Disconnected"))
+                continue
+            head.operator(CONTROLSURFACE_OT_disconnect.bl_idname, text="", icon="CANCEL").mapping = key
+            col.label(text=s.status)
+            if not s.engine.active:
+                col.label(text="Standby: another Blender has it (click its window to take it)", icon="PAUSE")
+            op = col.operator(CONTROLSURFACE_OT_debug.bl_idname,
+                              text="Debug log: ON (click to stop)" if s.debug else "Debug log: off",
+                              icon="REC" if s.debug else "TEXT")
+            op.mapping = key
+            layers = s.engine.layers
             if layers:
                 col.label(text="  ".join(f"{k}: {v}" for k, v in layers.items()))
-            col.label(text=(f"sync: {grab.sync_mode()}  scale: {grab.tool_mode('SCALE')}  "
-                            f"rotate: {grab.tool_mode('ROTATE')}  cage: {grab.cage_on()}  "
-                            f"grab: {_grab_axis()}  owner: {'yes' if _session.engine.active else 'no'}"))
-            for name, value in _session.engine.scales.items():
+            if s.engine.mapping.device == "dj_tech_4mix":
+                col.label(text=(f"sync: {grab.sync_mode()}  scale: {grab.tool_mode('SCALE')}  "
+                                f"rotate: {grab.tool_mode('ROTATE')}  cage: {grab.cage_on()}  "
+                                f"grab: {_grab_axis()}"))
+                col.label(text=f"grid (S2 VOL): {grid_sizes.label(grid_size())}")
+            for name, value in s.engine.scales.items():
                 col.label(text=f"{name}: {value * 100:.1f} cm")
-            col.label(text=f"grid (S2 VOL): {grid_sizes.label(grid_size())}")
-            if _session.engine.last_error:
-                col.label(text=_session.engine.last_error, icon="ERROR")
+            if s.engine.last_error:
+                col.label(text=s.engine.last_error, icon="ERROR")
 
 
 CLASSES = grab.CLASSES + menu_window.CLASSES + (CONTROLSURFACE_OT_cursor_to_mouse, CONTROLSURFACE_OT_debug, CONTROLSURFACE_OT_connect, CONTROLSURFACE_OT_disconnect, CONTROLSURFACE_PT_panel)

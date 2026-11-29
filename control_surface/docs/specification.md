@@ -55,9 +55,9 @@ See `01-components.drawio` and `02-classes.drawio`.
 |---|---|---|
 | Controller I/O | `winmm.py` | WinMM |
 | Pure core (no `bpy`, unit-tested) | `profile.py`, `engine.py`, `leds.py`, `knob_select.py`, `oswindow.py` | nothing but the standard library |
-| Blender glue | `blender_glue.py` (Session, timer, STATES, ACTIONS, panel, operators) | the core, `bpy` |
+| Blender glue | `blender_glue.py` (a Session per device, one timer, STATES, ACTIONS, panel, operators) | the core, `bpy` |
 | Tools | `grab.py`, `snap.py`, `adjust.py`, `add_menu.py`, `props_menu.py`, `menu_window.py` | `bpy`, `bmesh`, `numpy` |
-| Data | `devices/dj_tech_4mix.json`, `mappings/blender_modes.json` | — |
+| Data | `devices/dj_tech_4mix.json`, `mappings/blender_modes.json`; `devices/arduino_micro.json`, `mappings/arduino_micro.json` | — |
 
 The core receives Blender and the MIDI port as callables (`send`,
 `run_operator`, `read_state`, `clock_ms`, `run_action`), so the whole
@@ -68,8 +68,18 @@ mapping behaviour runs in pytest with fakes.
 - **Threads.** WinMM calls `MidiIn`'s callback on its own thread. The callback
   only does `queue.put(message)`. Everything that touches `bpy` runs on
   Blender's main thread, in a `bpy.app.timers` callback.
-- **The tick.** Every `TICK_S` = 20 ms, `Session.tick()`:
-  1. `engine.set_active(owner_is_me())` (§9.8);
+- **Several devices** (multi-device task 2): one `Session` per connected
+  mapping in `_sessions` (key: the mapping's file name), each with its own
+  profile, engine, LEDs, ports and owner file; one timer ticks them all, and
+  an error in one tick goes to that session's status only. `_current` is
+  the session whose tick runs, so `step_value()` reads that device's own
+  `step` (decision D3: no device depends on another's state); `session_for
+  (device)` finds a device's session (the 4-Mix's CUP window). Blender's
+  state is shared: a grab started by one is seen by every device's LEDs.
+  The bundled mappings (`MAPPINGS`) are the panel's rows; ports are found
+  by `port_name_contains` (two identical devices: D2, not needed yet).
+- **The tick.** Every `TICK_S` = 20 ms, each `Session.tick()`:
+  1. `engine.set_active(owner_is_me())` (§9.8; one owner file per device);
   2. drains up to `MAX_MESSAGES_PER_TICK` = 256 messages through
      `engine.handle()` (§6);
   3. `adjust.flush()` (one re-run of an inset/bevel/loop cut being adjusted);
@@ -415,8 +425,9 @@ to go with ENC 1's timeline.
 ### 9.8 Two Blenders on one controller
 
 With Windows MIDI Services both can open the ports. The owner is the Blender
-focused last: each writes its pid to `%TEMP%\control_surface_owner.txt` when
-its window is in the foreground. The other one is in standby: it follows the
+focused last: each writes its pid to `%TEMP%\control_surface_owner.txt` (the
+4-Mix; other devices `control_surface_owner_<device>.txt`, multi-device task
+2) when its window is in the foreground. The other one is in standby: it follows the
 layers, scales and centre-tap gates, runs no binding and sends no LED. On
 becoming the owner again it resends every LED.
 
