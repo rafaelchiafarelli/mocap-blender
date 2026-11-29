@@ -3,7 +3,7 @@
 The DJ-Tech 4-Mix as an extension of Blender's interface: its controls run
 Blender commands, its LEDs show Blender's state. The add-on code is described
 file by file in [`CLAUDE.md`](CLAUDE.md); this page is the quick start for the
-next change. State on 2026-11-29: version 0.1.62 (the Arduino Micro added; not yet installed), before: 0.1.61 installed in the portable
+next change. State on 2026-11-29: version 0.1.63 (the Arduino Micro's mapping of 2026-11-29; installed by `review\2026-11-29\abrir_blender_control_surface_0.1.63.bat`), before: 0.1.61 installed in the portable
 Blender on G:.
 
 ## Use it
@@ -92,14 +92,14 @@ firmware loses pulses on fast spins (one step = 4 net messages).
 
 | Control | Turn | Push / press |
 |---|---|---|
-| ENC 1 | timeline frame by frame (`screen.frame_offset` ±1) | Play / Pause (`screen.animation_play`) |
-| ENC 2 | shading of the first 3D View: Wireframe → Solid → Material → Rendered, stops at the ends (`shading_step`) | X-Ray on / off (`view3d.toggle_xray`) |
-| ENC 3 | interpolation of the keys: Constant → Linear → Bézier → Sine → … → Elastic, stops at the ends (`interpolation_step`) | easing Auto → In → Out → In-Out, wraps (`easing_cycle`) |
+| ENC 1 | one second of frames (the scene's fps) forward / back, kept between the start and end frames (`second_step`) | nothing |
+| ENC 2 | to the next / previous marker; none that way → the end / start frame (`marker_step`) | interpolation of the keys Constant → Linear → Bézier → Constant (`interpolation_cycle`) |
+| ENC 3 | pauses the playback if it runs, then one frame forward / back (`frame_step`) | a marker on the current frame, F_<frame>; none if one is there (`marker_add`) |
 | BTN 1 | | Insert Keyframe of the selection (`anim.keyframe_insert`) |
-| BTN 2 | | tap: Undo; held 0.5 s: Redo (`undo` / `redo`) |
-| BTN 3 | | Local View on / off (`view3d.localview`) |
-| BTN 4 | | previous keyframe (`screen.keyframe_jump` next false) |
-| BTN 5 | | next keyframe (`screen.keyframe_jump` next true) |
+| BTN 2 | | previous keyframe; quietly nothing without one (`keyframe_step` next false) |
+| BTN 3 | | next keyframe; quietly nothing without one (`keyframe_step` next true) |
+| BTN 4 | | X-Ray on / off (`view3d.toggle_xray`) |
+| BTN 5 | | shading of the first 3D View: Wireframe → Solid → Material → Rendered → Wireframe (`shading_cycle`) |
 
 ## Where to change what
 

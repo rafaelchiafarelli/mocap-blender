@@ -17,18 +17,18 @@ def view(profile, mapping, states, label=lambda b: b.get("operator") or b["actio
 
 
 def test_arduino_labels_values_and_looks():
-    st = {"frame": 12, "playing": True, "shading": "SOLID", "xray": False,
-          "key_interpolation": "BEZIER", "key_easing": "AUTO", "local_view": False}
+    st = {"frame": 12, "marker": "F_12", "playing": True, "shading": "SOLID", "xray": True,
+          "key_interpolation": "BEZIER"}
     v, _ = view("arduino_micro.json", "arduino_micro.json", st)
-    assert v.label("ENC 1") == "Timeline"
-    assert v.label("BTN 2") == "Undo · hold: Redo"
-    assert v.value("ENC 2") == "Solid" and v.value("ENC 1") == "12"
-    assert v.look("ENC 1 push") == "on" and v.look("ENC 2 push") == "off"  # playing / x-ray off
+    assert v.label("ENC 1") == "1 second" and v.label("ENC 1 push") == FREE
+    assert v.label("BTN 2") == "Previous key"
+    assert v.value("BTN 5") == "Solid" and v.value("ENC 1") == "12" and v.value("ENC 2") == "F_12"
+    assert v.look("BTN 4") == "on" and v.look("ENC 3") == "on"  # x-ray on / playing
     secs = v.sections()
     assert [s["title"] for s in secs] == ["Encoders: turn / push", "Buttons (left to right)"]
-    enc1 = secs[0]["cells"][0]
-    assert enc1["name"] == "ENC 1" and [l[1] for l in enc1["lines"]] == ["Timeline", "Play / Pause"]
-    assert enc1["look"] == "on" and enc1["value"] == "12 · on"
+    enc2 = secs[0]["cells"][1]
+    assert enc2["name"] == "ENC 2" and [l[1] for l in enc2["lines"]] == ["Marker", "Interpolation"]
+    assert enc2["value"] == "F_12 · Bezier"
     assert dict(v.status())["shading"] == "Solid"
 
 

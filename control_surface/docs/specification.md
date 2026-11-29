@@ -1,6 +1,6 @@
 # control_surface — software specification
 
-State: version 0.1.62, 2026-11-29. This page describes what the add-on does
+State: version 0.1.63, 2026-11-29. This page describes what the add-on does
 and how it is built. What each button does today, in one table, is in
 [`../README.md`](../README.md) and, in Portuguese, in
 [`../acoes-4mix.md`](../acoes-4mix.md). The file-by-file as-built notes are in
@@ -415,26 +415,26 @@ Rafael's board (5 buttons and 3 encoders with a push, no LEDs; Rafael
 
 | Control | Turn | Push / press |
 |---|---|---|
-| ENC 1 | timeline frame by frame (`screen.frame_offset` ±1) | Play / Pause (`screen.animation_play`) |
-| ENC 2 | shading of the first 3D View: Wireframe → Solid → Material → Rendered, stops at the ends (`shading_step`) | X-Ray on / off (`view3d.toggle_xray`) |
-| ENC 3 | interpolation of the keys: Constant → Linear → Bézier → Sine → … → Elastic, stops at the ends (`interpolation_step`) | easing Auto → In → Out → In-Out, wraps (`easing_cycle`) |
+| ENC 1 | one second of frames (the scene's fps) forward / back, kept between the start and end frames (`second_step`) | nothing |
+| ENC 2 | to the next / previous marker; none that way → the end / start frame (`marker_step`) | interpolation of the keys Constant → Linear → Bézier → Constant (`interpolation_cycle`) |
+| ENC 3 | pauses the playback if it runs, then one frame forward / back (`frame_step`) | a marker on the current frame, F_<frame>; none if one is there (`marker_add`) |
 | BTN 1 | | Insert Keyframe of the selection (`anim.keyframe_insert`) |
-| BTN 2 | | tap: Undo; held 0.5 s: Redo (`undo` / `redo`) |
-| BTN 3 | | Local View on / off (`view3d.localview`) |
-| BTN 4 | | previous keyframe (`screen.keyframe_jump` next false) |
-| BTN 5 | | next keyframe (`screen.keyframe_jump` next true) |
+| BTN 2 | | previous keyframe; quietly nothing without one (`keyframe_step` next false) |
+| BTN 3 | | next keyframe; quietly nothing without one (`keyframe_step` next true) |
+| BTN 4 | | X-Ray on / off (`view3d.toggle_xray`) |
+| BTN 5 | | shading of the first 3D View: Wireframe → Solid → Material → Rendered → Wireframe (`shading_cycle`) |
 
-ENC 3's keys: the keys selected in an open Graph Editor or Dope Sheet, else
+Mapping 0.1.63 (Rafael, 2026-11-29, replacing the first one: Play/Pause,
+Undo/Redo, Local View and easing left the board). The keys of ENC 2's push:
+the keys selected in an open Graph Editor or Dope Sheet, else
 the keys on the current frame; of the selected objects (in Pose Mode only the
 selected bones' F-curves); none → `CANCELLED` with "no keyframes" in the
-panel. Undo/Redo first end what the controllers hold (a grab, an adjust, the
+panel. The actions `undo`/`redo` (no longer bound) first end what the controllers hold (a grab, an adjust, the
 added object's settings, the menus, the vertex pick, an armed delete:
 `_end_controller_work`), then run `ed.undo`/`ed.redo` with the window in the
 context (they fail their poll without a window, e.g. in `blender -b`).
 Encoders: one step per 4 net messages (§6), so turn slowly; the firmware
-loses pulses on fast spins (multi-device task 14). BTN 4 and BTN 5 were
-chosen in this task (Rafael 2026-11-29: "tomando as decisões necessárias")
-to go with ENC 1's timeline.
+loses pulses on fast spins (multi-device task 14).
 
 ### 9.8 Overlay and device windows (multi-device tasks 10, 13)
 

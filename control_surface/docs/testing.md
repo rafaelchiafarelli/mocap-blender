@@ -96,7 +96,9 @@ on top; the 4-Mix window following deck C and Edit Mode), the overlay, a
 disconnect closing its window; screenshots. Passed on 2026-11-29 after the
 Local View fix. The validation round takes another mapping:
 `CHECK_MAPPING=arduino_micro CHECK_TIMEOUT=600 ./run.sh check_all_bindings.py`
-(not run yet for 0.1.62).
+(not run yet for 0.1.62 / 0.1.63). For 0.1.63 the smoke test and
+`check_multi_device.py` were edited for the new Arduino mapping but not run
+(Rafael was working on the PC, 2026-11-29: no Blender started).
 
 ## 3. Hardware
 

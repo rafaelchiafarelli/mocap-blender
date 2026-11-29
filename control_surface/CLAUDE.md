@@ -7,7 +7,7 @@ actions, and LEDs show Blender's state, whoever changed it. Plan:
 
 **Entry points:**
 - In Blender: the **DJ-Tech** tab in the 3D View sidebar (N panel), with
-  Connect / Disconnect (`blender_glue.py:1275`).
+  Connect / Disconnect (`blender_glue.py:1377`).
 - `register()` / `unregister()` in `__init__.py`.
 - Pure Python: `Profile.load` (`profile.py:94`), `Mapping.load`
   (`engine.py:74`), `Engine` (`engine.py:162`).
@@ -401,10 +401,10 @@ Blender state → LED messages to the controller.
   callback on a WinMM thread) and `MidiOut` (`winmm.py:125`). Short messages
   only.
 - `blender_glue.py` — the Blender side:
-  - **`Session`** (`blender_glue.py:1011`) loads mapping + profile, validates
+  - **`Session`** (`blender_glue.py:1111`) loads mapping + profile, validates
     the mapping against `STATES` and `ACTIONS`, finds and opens the ports by
     `port_name_contains`, builds the `Engine`, and starts the intro unless
-    `intro=False` (`blender_glue.py:1068`). `key` = the mapping's file stem,
+    `intro=False` (`blender_glue.py:1168`). `key` = the mapping's file stem,
     `status` its panel text; `tick()` sets `_current` around `_tick()`. The
     engine gets `run_op` / `run_act`, which wrap `run_operator` /
     `run_action` in `targets.acting_on(device)` (task 6: a device with pins
@@ -430,11 +430,11 @@ Blender state → LED messages to the controller.
       (also `NONE` in camera view);
     - `orbit_selection`: Preferences → Navigation → Orbit Around
       Selection (`True`/`False`).
-  - **`ACTIONS`** (`blender_glue.py:856`):
-    - `camera_move(x, y, forward)` (`blender_glue.py:135`) moves the scene
+  - **`ACTIONS`** (`blender_glue.py:953`):
+    - `camera_move(x, y, forward)` (`blender_glue.py:136`) moves the scene
       camera in metres along its own right/up axes and its view direction (a
       dolly; the lens is not touched);
-    - `view_move(x, y)` (`blender_glue.py:146`) moves the first 3D View's
+    - `view_move(x, y)` (`blender_glue.py:147`) moves the first 3D View's
       centre in metres along the view's right/up (the same directions as
       `view_pan` PANRIGHT/PANUP);
     - `view_projection(type)` sets the first 3D View to `ORTHO`/`PERSP`
@@ -478,7 +478,16 @@ Blender state → LED messages to the controller.
       `_draw_grid_note`, removed by `_grid_note_check`). `grid_size()` reads
       the grid scale of the context's 3D View, else the first one (1 m
       without one): the grid of the grid snapping, whoever set it;
-    - Arduino (multi-device task 1): `shading_step(delta)` (the first 3D
+    - Arduino, mapping 0.1.63: `second_step(delta)` (± the scene's fps,
+      clamped to start/end), `frame_step(delta)` (`_stop_playback` —
+      `screen.animation_cancel` restore_frame false — then ±1),
+      `marker_add()` (`timeline_markers.new("F_<frame>")`, none if one is on
+      the frame), `marker_step(delta)` (next/previous marker, else end/start),
+      `interpolation_cycle()` (`MAIN_INTERPOLATIONS` Constant → Linear →
+      Bezier on `_target_keys`), `keyframe_step(next)` (`screen.keyframe_jump`,
+      its cancel swallowed), `shading_cycle()` (wraps); state `marker` (the
+      marker on the current frame);
+    - Arduino (multi-device task 1, unbound since 0.1.63 but kept): `shading_step(delta)` (the first 3D
       View's shading along `SHADINGS`, stopping at the ends),
       `interpolation_step(delta)` / `easing_cycle()` (`_keys_step` on
       `_target_keys`: the keys selected in an open Graph Editor / Dope Sheet,
@@ -495,7 +504,7 @@ Blender state → LED messages to the controller.
     - `orbit_selection_toggle()` flips Orbit Around Selection. Actions, not
       `wm.context_set_enum`/`wm.context_toggle`: those return
       `{'CANCELLED'}` for non-undo data and would show as an error.
-  - **`run_operator()`** (`blender_glue.py:936`) runs an operator with a
+  - **`run_operator()`** (`blender_glue.py:1036`) runs an operator with a
     3D View context override and the `call` execution context; `undo=True`
     passes bpy.ops' undo flag, with the window but no area in the context
     (task 52; a registered operator lays out Blender's Adjust Last Operation
@@ -518,7 +527,7 @@ Blender state → LED messages to the controller.
     clear (`control_surface.pin`, task 6) and the deleted pins, and also
     shows the layer states; "Overlay in the 3D View" (`control_surface.overlay`,
     task 10) above the boxes; the layer states
-    (`blender_glue.py:1407`), the scales in cm (`blender_glue.py:1426`) and
+    (`blender_glue.py:1509`), the scales in cm (`blender_glue.py:1528`) and
     the viewport grid.
 - `devices/dj_tech_4mix.json` — DJ-Tech 4-Mix profile: 170 controls
   (125 buttons, 30 absolute CCs, 9 relative controls, 4 lights, 2 meters),
@@ -541,13 +550,14 @@ Blender state → LED messages to the controller.
   `ENC 3` (notes 01/00/02 on channel 2, 91 cw / 81 ccw), all keys
   `debounce_ms` 30, encoders `accumulate` 4 / `idle_ms` 200; no LEDs; `notes`
   keep the findings (bounce, noisy encoders).
-- `mappings/arduino_micro.json` — its mapping (multi-device task 1; task 13:
-  each binding's `label`, `show` — ENC 1 frame/playing, ENC 2 shading/xray,
-  ENC 3 key interpolation/easing, BTN 3 local view — and `status`): ENC 1
-  frame ±1 / push Play-Pause, ENC 2 `shading_step` / push X-Ray, ENC 3
-  `interpolation_step` / push `easing_cycle`, BTN 1 Insert Keyframe, BTN 2
-  tap `undo` / hold 500 ms `redo` (`long_press`), BTN 3 Local View, BTN 4 /
-  BTN 5 previous / next keyframe.
+- `mappings/arduino_micro.json` — its mapping (0.1.63, Rafael 2026-11-29):
+  ENC 1 `second_step` ±1 (push free), ENC 2 `marker_step` ±1 / push
+  `interpolation_cycle`, ENC 3 `frame_step` ±1 / push `marker_add`, BTN 1
+  Insert Keyframe, BTN 2 / BTN 3 `keyframe_step` previous / next, BTN 4
+  X-Ray, BTN 5 `shading_cycle`; each binding's `label`, `show` (ENC 1 frame,
+  ENC 2 marker / key interpolation, ENC 3 playing, BTN 4 xray, BTN 5
+  shading) and `status` (tasks 10, 13). No `long_press` any more (the
+  engine keeps it).
 - `mappings/blender_modes.json` — the bundled (and default) mapping
   (Rafael, 2026-11-20; task 13: `status` mode / decks / snap / grid, no
   labels — `binding_label` names them):
@@ -770,7 +780,7 @@ Blender state → LED messages to the controller.
 
 - **Threads:** WinMM calls `MidiIn`'s callback on its own thread. The callback
   only puts the message on a queue. `bpy` is touched only from the timer, on
-  the main thread (`blender_glue.py:1104`).
+  the main thread (`blender_glue.py:1204`).
 - **First match wins:** for one control event only one binding runs, so a
   binding with a `when` placed before one without acts as "if … otherwise"
   (e.g. CUE C: in Right view go Left, otherwise go Right).
@@ -806,7 +816,7 @@ Blender state → LED messages to the controller.
   knob gates followed, no binding runs, nothing is sent; on return every LED
   is resent. Injected ports (tests) are always active.
 - **Exclusive ports** (older Windows MIDI stack): a Windows MIDI port opens in one program at a time.
-  Disconnect (or disabling the add-on, `blender_glue.py:1441`) releases it.
+  Disconnect (or disabling the add-on, `blender_glue.py:1543`) releases it.
   While another program holds it, Connect reports "port in use".
 - **`bpy.ops` from the timer makes no undo step** and does not register the
   operator (no Adjust Last Operation panel) unless called with its undo

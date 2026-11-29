@@ -1,4 +1,4 @@
-# DJ-Tech 4-Mix no Blender — ações (add-on control_surface 0.1.62)
+# DJ-Tech 4-Mix no Blender — ações (add-on control_surface 0.1.63)
 
 Atualizado em 2026-11-29 (Arduino, painel e telas). "Object" e "Edit" indicam o modo do Blender em que a
 ação funciona; "—" = sem efeito nesse modo.
@@ -120,25 +120,26 @@ ação funciona; "—" = sem efeito nesse modo.
 
 ## Arduino Micro (controles globais, sem LEDs)
 
-Adicionado em 2026-11-29 (0.1.62). Gire os encoders devagar: o firmware perde
-pulsos quando gira rápido (um passo = 4 mensagens líquidas).
+Mapeamento de 2026-11-29 (0.1.63, Rafael). Gire os encoders devagar: o firmware
+perde pulsos quando gira rápido (um passo = 4 mensagens líquidas).
 
-| # | Controle | Ação | Object | Edit |
-|---|---|---|---|---|
-| A1 | ENC 1, girar | linha do tempo quadro a quadro | ✔ | ✔ |
-| A2 | ENC 1, apertar | Play / Pause | ✔ | ✔ |
-| A3 | ENC 2, girar | shading da 3D View: Wireframe → Solid → Material → Rendered (para nas pontas) | ✔ | ✔ |
-| A4 | ENC 2, apertar | X-Ray liga / desliga | ✔ | ✔ |
-| A5 | ENC 3, girar | interpolação das chaves: Constant → Linear → Bézier → Sine → … (para nas pontas); chaves selecionadas no Graph Editor / Dope Sheet se um estiver aberto, senão as chaves do quadro atual da seleção | ✔ | — |
-| A6 | ENC 3, apertar | easing das mesmas chaves: Auto → In → Out → In-Out | ✔ | — |
-| A7 | BTN 1 | Insert Keyframe da seleção | ✔ | — |
-| A8 | BTN 2 | toque: Undo; segurar 0,5 s: Redo | ✔ | ✔ |
-| A9 | BTN 3 | Local View liga / desliga | ✔ | ✔ |
-| A10 | BTN 4 | chave anterior | ✔ | ✔ |
-| A11 | BTN 5 | próxima chave | ✔ | ✔ |
+| # | Controle | Ação | Comando |
+|---|---|---|---|
+| A1 | ENC 1, girar | avança / retrocede 1 segundo em quadros (fps da cena); para no início ou no fim | `second_step(±1)` |
+| A2 | ENC 1, apertar | sem ação | — |
+| A3 | ENC 2, girar | próxima / anterior marcação (Marker); sem marcação desse lado, vai ao fim / início | `marker_step(±1)` |
+| A4 | ENC 2, apertar | interpolação das chaves: Constant → Linear → Bézier → Constant | `interpolation_cycle()` |
+| A5 | ENC 3, girar | pausa se estiver tocando e avança / retrocede 1 quadro | `frame_step(±1)` |
+| A6 | ENC 3, apertar | cria uma marcação no quadro atual (F_<quadro>); nada se já houver uma ali | `marker_add()` |
+| A7 | BTN 1 | Insert Keyframe | `anim.keyframe_insert` |
+| A8 | BTN 2 | agulha para a chave anterior; nada se não houver | `keyframe_step(next=False)` |
+| A9 | BTN 3 | agulha para a próxima chave; nada se não houver | `keyframe_step(next=True)` |
+| A10 | BTN 4 | X-Ray liga / desliga | `view3d.toggle_xray` |
+| A11 | BTN 5 | shading: Wireframe → Solid → Material Preview → Rendered → Wireframe | `shading_cycle()` |
 
-No Arduino, ENC 3, BTN 1 e BTN 3 agem nos objetos fixados nele (P3), se houver;
-senão, na seleção.
+Chaves de A4: as selecionadas no Graph Editor / Dope Sheet se um estiver
+aberto, senão as do quadro atual. A4, A7, A8 e A9 agem nos objetos fixados no
+Arduino (P3), se houver; senão, na seleção.
 
 ## Painel e telas (vários controladores, 0.1.62)
 

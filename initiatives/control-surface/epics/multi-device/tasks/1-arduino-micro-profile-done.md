@@ -74,3 +74,9 @@
   - Not verified with the hardware in Blender yet: the windowed check and
     Rafael's run come at the end of the spike (his order, 2026-11-29).
   - Open: the encoders need the firmware (task 14).
+- **Remapped (Rafael, 2026-11-29, add-on 0.1.63):** ENC 1 ±1 second, ENC 2
+  markers / push interpolation (Constant/Linear/Bézier), ENC 3 ±1 frame
+  pausing the playback / push adds a marker, BTN 1 keyframe, BTN 2/3
+  previous / next keyframe, BTN 4 X-Ray, BTN 5 shading cycle. Pure tests
+  pass; the smoke test and the windowed check were edited but not run (no
+  Blender while Rafael works).

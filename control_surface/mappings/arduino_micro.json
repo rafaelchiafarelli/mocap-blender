@@ -1,80 +1,71 @@
 {
  "device": "arduino_micro",
- "long_press": {
-  "BTN 2": 500
- },
  "bindings": [
   {
    "control": "ENC 1",
    "event": "cw",
-   "operator": "screen.frame_offset",
+   "action": "second_step",
    "args": {
     "delta": 1
    },
-   "label": "Timeline"
+   "label": "1 second"
   },
   {
    "control": "ENC 1",
    "event": "ccw",
-   "operator": "screen.frame_offset",
+   "action": "second_step",
    "args": {
     "delta": -1
    },
-   "label": "Timeline"
-  },
-  {
-   "control": "ENC 1 push",
-   "event": "press",
-   "operator": "screen.animation_play",
-   "label": "Play / Pause"
+   "label": "1 second"
   },
   {
    "control": "ENC 2",
    "event": "cw",
-   "action": "shading_step",
+   "action": "marker_step",
    "args": {
     "delta": 1
    },
-   "label": "Shading"
+   "label": "Marker"
   },
   {
    "control": "ENC 2",
    "event": "ccw",
-   "action": "shading_step",
+   "action": "marker_step",
    "args": {
     "delta": -1
    },
-   "label": "Shading"
+   "label": "Marker"
   },
   {
    "control": "ENC 2 push",
    "event": "press",
-   "operator": "view3d.toggle_xray",
-   "label": "X-Ray"
+   "action": "interpolation_cycle",
+   "label": "Interpolation"
   },
   {
    "control": "ENC 3",
    "event": "cw",
-   "action": "interpolation_step",
+   "action": "frame_step",
    "args": {
     "delta": 1
    },
-   "label": "Interpolation"
+   "label": "Frame"
   },
   {
    "control": "ENC 3",
    "event": "ccw",
-   "action": "interpolation_step",
+   "action": "frame_step",
    "args": {
     "delta": -1
    },
-   "label": "Interpolation"
+   "label": "Frame"
   },
   {
    "control": "ENC 3 push",
    "event": "press",
-   "action": "easing_cycle",
-   "label": "Easing"
+   "action": "marker_add",
+   "label": "Add marker"
   },
   {
    "control": "BTN 1",
@@ -84,55 +75,51 @@
   },
   {
    "control": "BTN 2",
-   "event": "tap",
-   "action": "undo",
-   "label": "Undo"
-  },
-  {
-   "control": "BTN 2",
-   "event": "hold",
-   "action": "redo",
-   "label": "Redo"
-  },
-  {
-   "control": "BTN 3",
    "event": "press",
-   "operator": "view3d.localview",
-   "label": "Local View"
-  },
-  {
-   "control": "BTN 4",
-   "event": "press",
-   "operator": "screen.keyframe_jump",
+   "action": "keyframe_step",
    "args": {
     "next": false
    },
    "label": "Previous key"
   },
   {
-   "control": "BTN 5",
+   "control": "BTN 3",
    "event": "press",
-   "operator": "screen.keyframe_jump",
+   "action": "keyframe_step",
    "args": {
     "next": true
    },
    "label": "Next key"
+  },
+  {
+   "control": "BTN 4",
+   "event": "press",
+   "operator": "view3d.toggle_xray",
+   "label": "X-Ray"
+  },
+  {
+   "control": "BTN 5",
+   "event": "press",
+   "action": "shading_cycle",
+   "label": "Shading"
   }
  ],
- "indicators": [],
  "show": {
   "ENC 1": "frame",
-  "ENC 1 push": "playing",
-  "ENC 2": "shading",
-  "ENC 2 push": "xray",
-  "ENC 3": "key_interpolation",
-  "ENC 3 push": "key_easing",
-  "BTN 3": "local_view"
+  "ENC 2": "marker",
+  "ENC 2 push": "key_interpolation",
+  "ENC 3": "playing",
+  "BTN 4": "xray",
+  "BTN 5": "shading"
  },
  "status": [
   [
    "frame",
    "frame"
+  ],
+  [
+   "marker",
+   "marker"
   ],
   [
    "playing",
@@ -146,5 +133,6 @@
    "keys",
    "key_interpolation"
   ]
- ]
+ ],
+ "indicators": []
 }

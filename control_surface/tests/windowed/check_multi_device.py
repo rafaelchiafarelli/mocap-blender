@@ -1,9 +1,10 @@
 """Windowed check (multi-device tasks 1, 2, 6, 10, 13): the 4-Mix and the Arduino Micro connected
 at once (fake ports), in a windowed Blender:
-1. the Arduino's Undo / Redo (BTN 2 tap / held 0.5 s) through Blender's real undo;
-2. pinned targets inside the 3D View override: the cube pinned to the Arduino, the monkey
-   selected; BTN 3 (Local View) isolates the cube, BTN 1 keys the cube; the selection stays;
-3. the Arduino's ENC 1 / ENC 2 / ENC 1 push (frame, shading, play) and ENC 3 (interpolation);
+1. the Arduino's BTN 4 / BTN 5 (X-Ray, shading) and ENC 1 (one second) (mapping 0.1.63);
+2. pinned targets: the cube pinned to the Arduino, the monkey selected; Local View through
+   the session (selection-flag operator: the pins selected for the call) isolates the cube,
+   BTN 1 keys the cube; the selection stays;
+3. ENC 3 push (marker), ENC 3 (+1 frame), ENC 2 ccw (to the marker), ENC 2 push (interpolation);
 4. both device windows open, sized from their layouts and kept on top; the 4-Mix window
    follows a deck switch and Edit Mode (S2 PLAY blinks); screenshots of both and of the
    overlay; disconnecting the Arduino closes its window.
@@ -75,20 +76,25 @@ def s0():
 
 
 def s1():
-    key(0x02)  # BTN 2 tap: Undo
+    key(0x04)  # BTN 4: X-Ray
+    key(0x05)  # BTN 5: shading Solid -> Material
 
 
 def s2():
-    log.append(["BTN 2 tap: undo -> x 0", round(cube().location.x, 3), st["a"].engine.last_error])
-    ard(0x90, 0x02, 0x40)  # held
+    log.append(["BTN 4 x-ray on, BTN 5 shading", g._xray(), g._shading(), st["a"].engine.last_error])
+    key(0x04)
 
 
 def s3():
-    ard(0x80, 0x02, 0x00)
+    sc = bpy.context.scene
+    sc.frame_set(10)
+    for _ in range(4):
+        ard(0x91, 0x01, 0x40)  # ENC 1: one second on
 
 
 def s4():
-    log.append(["BTN 2 held 0.6 s: redo -> x 2", round(cube().location.x, 3), st["a"].engine.last_error])
+    sc = bpy.context.scene
+    log.append(["ENC 1 one second", sc.frame_current - 10, "fps", sc.render.fps])
     c = cube()
     bpy.ops.object.select_all(action="DESELECT")
     c.select_set(True)
@@ -96,43 +102,43 @@ def s4():
     targets.pin_selection("arduino_micro")
     bpy.ops.mesh.primitive_monkey_add(location=(4, 0, 0))
     st["monkey"] = bpy.context.view_layer.objects.active
-    key(0x03)  # BTN 3: Local View, on the pinned cube
+    st["a"].engine._run("view3d.localview", {}, "EXEC_DEFAULT")  # a selection-flag operator on the pins
 
 
 def s5():
     place = g._view3d()
     sp = place[1].spaces.active
-    log.append(["BTN 3 local view on the pinned cube", bool(sp.local_view), cube().local_view_get(sp),
-                st["monkey"].local_view_get(sp), st["a"].engine.last_error])
+    log.append(["local view on the pinned cube (selection swap)", bool(sp.local_view), cube().local_view_get(sp),
+                st["monkey"].local_view_get(sp)])
     log.append(["selection unchanged", bpy.context.view_layer.objects.active.name,
                 [o.name for o in bpy.context.selected_objects]])
     screenshot("local-view-pinned.png")
-    key(0x03)  # out again
+    st["a"].engine._run("view3d.localview", {}, "EXEC_DEFAULT")
     cube().animation_data_clear()
+    bpy.context.scene.frame_set(20)
     key(0x01)  # BTN 1: keyframe on the pinned cube
 
 
 def s6():
     log.append(["BTN 1 keys the pinned cube", bool(g._fcurves(cube())), bool(g._fcurves(st["monkey"])),
                 st["a"].engine.last_error])
-    st["f"] = bpy.context.scene.frame_current
-    for _ in range(8):
-        ard(0x91, 0x01, 0x40)  # ENC 1: 2 frames
+    key(0x07)  # ENC 3 push: marker at 20
     for _ in range(4):
-        ard(0x91, 0x00, 0x40)  # ENC 2: Solid -> Material
+        ard(0x91, 0x02, 0x40)  # ENC 3: 21
 
 
 def s7():
-    log.append(["ENC 1 +2 frames", bpy.context.scene.frame_current - st["f"]])
-    log.append(["ENC 2 shading", g._shading()])
-    bpy.context.scene.frame_set(st["f"])
+    sc = bpy.context.scene
+    log.append(["ENC 3 push marker, ENC 3 +1", [m.frame for m in sc.timeline_markers], sc.frame_current])
     for _ in range(4):
-        ard(0x91, 0x02, 0x40)  # ENC 3 at the keyed frame
+        ard(0x81, 0x00, 0x40)  # ENC 2 ccw: back to the marker at 20
+    key(0x00)  # ENC 2 push: interpolation of the pinned cube's key at 20
 
 
 def s8():
     with targets.acting_on("arduino_micro"):
-        log.append(["ENC 3 interpolation of the pinned cube's keys", g._key_interpolation(), st["a"].engine.last_error])
+        log.append(["ENC 2 ccw to the marker, ENC 2 push interpolation", bpy.context.scene.frame_current,
+                    g._key_interpolation(), st["a"].engine.last_error])
     st["a"].engine.last_error = ""
     for k in ("arduino_micro", "blender_modes"):
         surface_windows.open_window(k)
@@ -179,7 +185,7 @@ def s12():
 
 
 steps = [s0, s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12]
-waits = {2: 0.7}  # BTN 2 held past 500 ms
+waits = {}
 
 
 def run():

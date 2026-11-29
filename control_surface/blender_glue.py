@@ -124,6 +124,7 @@ STATES = {
     "key_interpolation": lambda: _key_interpolation(), "key_easing": lambda: _key_easing(),
     # floating windows and overlay (multi-device tasks 10, 13)
     "frame": lambda: bpy.context.scene.frame_current if bpy.context.scene else 0,
+    "marker": lambda: _marker_here(),
     "grid": lambda: grid_sizes.label(grid_size()),
 }
 
@@ -728,6 +729,102 @@ def shading_step(delta):
     return {"FINISHED"}
 
 
+def shading_cycle():
+    """BTN 5 (0.1.63): Wireframe -> Solid -> Material -> Rendered -> Wireframe of the first 3D View."""
+    place = _view3d()
+    if not place:
+        return {"CANCELLED"}
+    sh = place[1].spaces.active.shading
+    i = SHADINGS.index(sh.type) if sh.type in SHADINGS else 0
+    sh.type = SHADINGS[(i + 1) % len(SHADINGS)]
+    return {"FINISHED"}
+
+
+def _stop_playback():
+    """Pause a running playback where it is (the frame stays)."""
+    scr = bpy.context.screen or (_view3d()[0].screen if _view3d() else None)
+    if scr is not None and scr.is_animation_playing:
+        run_operator("screen.animation_cancel", {"restore_frame": False})
+
+
+def frame_step(delta):
+    """ENC 3 (0.1.63): pause the playback if it runs, then one frame forward / back."""
+    _stop_playback()
+    sc = bpy.context.scene
+    sc.frame_set(sc.frame_current + (1 if delta > 0 else -1))
+    return {"FINISHED"}
+
+
+def second_step(delta):
+    """ENC 1 (0.1.63): one second of frames (the scene's fps) forward / back, kept between
+    the scene's start and end frames."""
+    sc = bpy.context.scene
+    fps = max(1, round(sc.render.fps / (sc.render.fps_base or 1.0)))
+    f = sc.frame_current + (fps if delta > 0 else -fps)
+    sc.frame_set(max(sc.frame_start, min(sc.frame_end, f)))
+    return {"FINISHED"}
+
+
+def marker_add():
+    """ENC 3 push (0.1.63): a timeline marker on the current frame, named like Blender's
+    (F_<frame>); nothing if one is already there."""
+    sc = bpy.context.scene
+    f = sc.frame_current
+    if any(m.frame == f for m in sc.timeline_markers):
+        return {"FINISHED"}
+    sc.timeline_markers.new(f"F_{f:02d}", frame=f)
+    return {"FINISHED"}
+
+
+def marker_step(delta):
+    """ENC 2 (0.1.63): to the next / previous marker; with none that way, to the end / start
+    frame of the scene."""
+    sc = bpy.context.scene
+    f = sc.frame_current
+    frames = [m.frame for m in sc.timeline_markers]
+    if delta > 0:
+        later = [x for x in frames if x > f]
+        sc.frame_set(min(later) if later else sc.frame_end)
+    else:
+        earlier = [x for x in frames if x < f]
+        sc.frame_set(max(earlier) if earlier else sc.frame_start)
+    return {"FINISHED"}
+
+
+def _marker_here():
+    sc = bpy.context.scene
+    if sc is None:
+        return "NONE"
+    return next((m.name for m in sc.timeline_markers if m.frame == sc.frame_current), "NONE")
+
+
+MAIN_INTERPOLATIONS = ("CONSTANT", "LINEAR", "BEZIER")
+
+
+def interpolation_cycle():
+    """ENC 2 push (0.1.63): the keys' interpolation Constant -> Linear -> Bezier -> Constant."""
+    keys = _target_keys()
+    if not keys:
+        raise RuntimeError("no keyframes (select keys in the Graph Editor / Dope Sheet, or go to a keyed frame)")
+    cur = keys[0].interpolation
+    new = MAIN_INTERPOLATIONS[(MAIN_INTERPOLATIONS.index(cur) + 1) % 3] if cur in MAIN_INTERPOLATIONS else "CONSTANT"
+    for kp in keys:
+        kp.interpolation = new
+    for area in [a for w in bpy.context.window_manager.windows for a in w.screen.areas]:
+        area.tag_redraw()
+    return {"FINISHED"}
+
+
+def keyframe_step(next):
+    """BTN 2 / BTN 3 (0.1.63): the playhead to the previous / next keyframe; quietly nothing
+    when there is none (Blender's keyframe_jump cancels, which would show as an error)."""
+    try:
+        run_operator("screen.keyframe_jump", {"next": bool(next)})
+    except RuntimeError:
+        pass
+    return {"FINISHED"}
+
+
 def _fcurves(obj):
     """The F-curves of an object's action (Blender 4.4+ slotted actions, else the legacy list)."""
     ad = obj.animation_data
@@ -901,6 +998,9 @@ ACTIONS = {
     "camera_move": camera_move, "view_move": view_move,
     "view_projection": view_projection, "orbit_selection_toggle": orbit_selection_toggle,
     "shading_step": shading_step, "interpolation_step": interpolation_step,
+    "shading_cycle": shading_cycle, "frame_step": frame_step, "second_step": second_step,
+    "marker_add": marker_add, "marker_step": marker_step, "interpolation_cycle": interpolation_cycle,
+    "keyframe_step": keyframe_step,
     "easing_cycle": easing_cycle, "undo": undo, "redo": redo,
 }
 
@@ -1161,7 +1261,9 @@ ACTION_LABELS = {
     "select_by_knob": "Select object", "camera_move": "Camera", "view_move": "Pan view",
     "view_projection": lambda a: a.get("type", "").capitalize(), "orbit_selection_toggle": "Orbit selection",
     "shading_step": "Shading", "interpolation_step": "Interpolation", "easing_cycle": "Easing",
-    "undo": "Undo", "redo": "Redo",
+    "undo": "Undo", "redo": "Redo", "shading_cycle": "Shading", "frame_step": "Frame",
+    "second_step": "1 second", "marker_add": "Add marker", "marker_step": "Marker",
+    "interpolation_cycle": "Interpolation", "keyframe_step": lambda a: "Next key" if a.get("next") else "Previous key",
 }
 
 

@@ -106,17 +106,32 @@ def key(note):
     s.tick()
 
 
-f0 = bpy.context.scene.frame_current
+sc = bpy.context.scene
+sc.frame_set(10)
 for _ in range(8):
-    arduino(0x91, 0x01, 0x40)
-assert bpy.context.scene.frame_current == f0 + 2, bpy.context.scene.frame_current
-key(0x01)  # BTN 1: keyframe
+    arduino(0x91, 0x01, 0x40)  # ENC 1: 2 seconds (2 x fps)
+assert sc.frame_current == 10 + 2 * sc.render.fps, sc.frame_current
+for _ in range(400):
+    arduino(0x91, 0x01, 0x40)  # ENC 1: stops at the end
+assert sc.frame_current == sc.frame_end, sc.frame_current
+sc.frame_set(20)
+key(0x01)  # BTN 1: keyframe at 20
 assert blender_glue._fcurves(cube), s.engine.last_error
+key(0x00)  # ENC 2 push: interpolation Bezier -> Constant
+assert blender_glue._key_interpolation() == "CONSTANT", (blender_glue._key_interpolation(), s.engine.last_error)
+key(0x07)  # ENC 3 push: a marker at 20
+assert [m.frame for m in sc.timeline_markers] == [20], list(sc.timeline_markers)
 for _ in range(4):
-    arduino(0x91, 0x02, 0x40)
-assert blender_glue._key_interpolation() == "SINE", (blender_glue._key_interpolation(), s.engine.last_error)
-key(0x07)  # ENC 3 push: easing
-assert blender_glue._key_easing() == "EASE_IN", s.engine.last_error
+    arduino(0x91, 0x02, 0x40)  # ENC 3: one frame on
+assert sc.frame_current == 21, sc.frame_current
+for _ in range(4):
+    arduino(0x81, 0x00, 0x40)  # ENC 2 ccw: to the marker at 20
+assert sc.frame_current == 20, sc.frame_current
+for _ in range(4):
+    arduino(0x81, 0x00, 0x40)  # ENC 2 ccw: no marker before -> the start
+assert sc.frame_current == sc.frame_start, sc.frame_current
+key(0x02)  # BTN 2 with no key before: nothing, no error
+assert s.engine.last_error == "", s.engine.last_error
 
 # Several devices at once (multi-device task 2): the 4-Mix (test mapping) joins the
 # Arduino; both act, the 4-Mix drives its LEDs; disconnecting one leaves the other.
@@ -126,9 +141,10 @@ assert set(blender_glue._sessions) == {"arduino_micro", "modes_cue_leds"}, blend
 assert blender_glue.session_for("arduino_micro") is s and blender_glue.session_for("dj_tech_4mix") is s4
 blender_glue._timer()
 s4.queue.put((0x90, 0x2A, 0x7F))  # A: Edit Mode
+bpy.context.scene.frame_set(40)
 f1 = bpy.context.scene.frame_current
 for _ in range(4):
-    s.queue.put((0x81, 0x01, 0x40))  # ENC 1 ccw: one frame back
+    s.queue.put((0x81, 0x02, 0x40))  # ENC 3 ccw: one frame back
 blender_glue._timer()
 assert cube.mode == "EDIT" and bpy.context.scene.frame_current == f1 - 1, (cube.mode, bpy.context.scene.frame_current)
 blender_glue._timer()
@@ -137,7 +153,7 @@ blender_glue.disconnect("modes_cue_leds")
 assert fin4.closed and fout4.closed and not fin.closed
 assert list(blender_glue._sessions) == ["arduino_micro"]
 for _ in range(4):
-    s.queue.put((0x91, 0x01, 0x40))
+    s.queue.put((0x91, 0x02, 0x40))
 blender_glue._timer()
 assert bpy.context.scene.frame_current == f1, bpy.context.scene.frame_current
 bpy.ops.object.mode_set(mode="OBJECT")

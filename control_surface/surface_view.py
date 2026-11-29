@@ -150,6 +150,6 @@ def fmt(v):
         return "—"
     if isinstance(v, float):
         return f"{v:g}"
-    if isinstance(v, str) and v.isupper():
+    if isinstance(v, str) and v and all(c.isupper() or c == "_" for c in v):  # an enum, not a name
         return v.replace("_", " ").capitalize()
     return str(v)

@@ -10,8 +10,9 @@ from control_surface.profile import CCW, CW, PRESS, RELEASE, Profile, ProfileErr
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = Profile.load(ROOT / "devices" / "arduino_micro.json")
 MAPPING = ROOT / "mappings" / "arduino_micro.json"
-ACTIONS = {"shading_step", "interpolation_step", "easing_cycle", "undo", "redo"}
-STATES = {"frame", "playing", "shading", "xray", "key_interpolation", "key_easing", "local_view"}
+ACTIONS = {"second_step", "marker_step", "interpolation_cycle", "frame_step", "marker_add",
+           "keyframe_step", "shading_cycle", "undo", "redo"}
+STATES = {"frame", "marker", "playing", "shading", "xray", "key_interpolation"}
 
 
 class Fake:
@@ -24,6 +25,10 @@ class Fake:
 
     def act(self, name, args):
         self.fired.append((name, args))
+
+
+def Engine_for(mapping):
+    return engine(mapping)
 
 
 def engine(mapping=None):
@@ -90,7 +95,7 @@ def test_bounce_gives_one_press_and_one_release():
            (143, 0x90, 4, 0x40), (162, 0x80, 4, 0)]
     e, fb = engine()
     feed(e, fb, raw)
-    assert fb.fired == [("screen.keyframe_jump", {"next": False})]
+    assert fb.fired == [("view3d.toggle_xray", {})]
     assert not e._bounce
 
 
@@ -105,7 +110,7 @@ def test_encoder_passes_one_step_per_four_net_messages():
     # slow clockwise turn as probed: mostly 91, a few 81
     seq = "++-+++-++++--++++"  # net +9 -> 2 steps (8), 1 left over
     feed(e, fb, [(i * 5, 0x91 if c == "+" else 0x81, 1, 0x40) for i, c in enumerate(seq)])
-    assert fb.fired == [("screen.frame_offset", {"delta": 1})] * 2
+    assert fb.fired == [("second_step", {"delta": 1})] * 2
 
 
 def test_encoder_count_restarts_when_idle():
@@ -115,8 +120,12 @@ def test_encoder_count_restarts_when_idle():
     assert fb.fired == []
 
 
+LONG = Mapping({"device": "arduino_micro", "long_press": {"BTN 2": 500}, "bindings": [
+    {"control": "BTN 2", "event": "tap", "action": "undo"}, {"control": "BTN 2", "event": "hold", "action": "redo"}]})
+
+
 def test_long_press_tap_and_hold():
-    e, fb = engine()
+    e, fb = engine(LONG)
     feed(e, fb, [(0, 0x90, 2, 0x40), (200, 0x80, 2, 0)])
     assert fb.fired == [("undo", {})]
     fb.fired.clear()
@@ -125,7 +134,7 @@ def test_long_press_tap_and_hold():
 
 
 def test_hold_fires_while_still_held():
-    e, fb = engine()
+    e, fb = Engine_for(LONG)
     e.handle(0x90, 2, 0x40)
     fb.now = 499
     e.update()
@@ -133,6 +142,27 @@ def test_hold_fires_while_still_held():
     fb.now = 520
     e.update()
     assert fb.fired == [("redo", {})]
+
+
+def test_0_1_63_mapping():
+    """Rafael 2026-11-29: ENC 1 seconds, ENC 2 markers / push interpolation, ENC 3 frames /
+    push marker, BTN 1 key, BTN 2/3 previous/next key, BTN 4 X-Ray, BTN 5 shading."""
+    e, fb = engine()
+    four = lambda b0, n: [(i, b0, n, 0x40) for i in range(4)]
+    for msgs, want in ((four(0x91, 1), ("second_step", {"delta": 1})), (four(0x81, 0), ("marker_step", {"delta": -1})),
+                       (four(0x91, 2), ("frame_step", {"delta": 1})),
+                       ([(0, 0x90, 0, 0x40), (50, 0x80, 0, 0)], ("interpolation_cycle", {})),
+                       ([(0, 0x90, 7, 0x40), (50, 0x80, 7, 0)], ("marker_add", {})),
+                       ([(0, 0x90, 2, 0x40), (50, 0x80, 2, 0)], ("keyframe_step", {"next": False})),
+                       ([(0, 0x90, 3, 0x40), (50, 0x80, 3, 0)], ("keyframe_step", {"next": True})),
+                       ([(0, 0x90, 5, 0x40), (50, 0x80, 5, 0)], ("shading_cycle", {}))):
+        fb.fired.clear()
+        base = fb.now + 1000
+        feed(e, fb, [(base + t, *m) for t, *m in msgs])
+        assert fb.fired == [want], (want, fb.fired)
+    fb.fired.clear()
+    feed(e, fb, [(fb.now + 1000, 0x90, 6, 0x40), (fb.now + 1050, 0x80, 6, 0)])  # ENC 1 push: nothing
+    assert fb.fired == []
 
 
 def test_inactive_engine_runs_nothing():
