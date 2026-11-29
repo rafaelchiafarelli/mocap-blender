@@ -1,6 +1,6 @@
-# DJ-Tech 4-Mix no Blender — ações (add-on control_surface 0.1.61)
+# DJ-Tech 4-Mix no Blender — ações (add-on control_surface 0.1.62)
 
-Atualizado em 2026-11-28. "Object" e "Edit" indicam o modo do Blender em que a
+Atualizado em 2026-11-29. "Object" e "Edit" indicam o modo do Blender em que a
 ação funciona; "—" = sem efeito nesse modo.
 
 ## Fileira de cima
@@ -117,3 +117,22 @@ ação funciona; "—" = sem efeito nesse modo.
 | 44 | A, B e D FILTER; knobs HI, MID, LOW |
 | 45 | Deck A: RE e os outros SHIFT; deck B exceto IN, OUT, platter e VINYL MODE; deck D exceto VINYL MODE e OUT |
 | 47 | Deck C: SHIFT + os outros botões |
+
+## Arduino Micro (controles globais, sem LEDs)
+
+Adicionado em 2026-11-29 (0.1.62). Gire os encoders devagar: o firmware perde
+pulsos quando gira rápido (um passo = 4 mensagens líquidas).
+
+| # | Controle | Ação | Object | Edit |
+|---|---|---|---|---|
+| A1 | ENC 1, girar | linha do tempo quadro a quadro | ✔ | ✔ |
+| A2 | ENC 1, apertar | Play / Pause | ✔ | ✔ |
+| A3 | ENC 2, girar | shading da 3D View: Wireframe → Solid → Material → Rendered (para nas pontas) | ✔ | ✔ |
+| A4 | ENC 2, apertar | X-Ray liga / desliga | ✔ | ✔ |
+| A5 | ENC 3, girar | interpolação das chaves: Constant → Linear → Bézier → Sine → … (para nas pontas); chaves selecionadas no Graph Editor / Dope Sheet se um estiver aberto, senão as chaves do quadro atual da seleção | ✔ | — |
+| A6 | ENC 3, apertar | easing das mesmas chaves: Auto → In → Out → In-Out | ✔ | — |
+| A7 | BTN 1 | Insert Keyframe da seleção | ✔ | — |
+| A8 | BTN 2 | toque: Undo; segurar 0,5 s: Redo | ✔ | ✔ |
+| A9 | BTN 3 | Local View liga / desliga | ✔ | ✔ |
+| A10 | BTN 4 | chave anterior | ✔ | ✔ |
+| A11 | BTN 5 | próxima chave | ✔ | ✔ |

@@ -116,6 +116,11 @@ STATES = {
     "snap_mode": lambda: snap.mode(),
     "object_mode": _object_mode, "view_perspective": _view_perspective,
     "view_axis": _view_axis, "orbit_selection": _orbit_selection,
+    # Arduino Micro (multi-device task 1): shown by the overlay, no LEDs
+    "shading": lambda: _shading(), "xray": lambda: _xray(),
+    "playing": lambda: bool(bpy.context.screen and bpy.context.screen.is_animation_playing),
+    "local_view": lambda: bool(_view3d() and _view3d()[1].spaces.active.local_view),
+    "key_interpolation": lambda: _key_interpolation(), "key_easing": lambda: _key_easing(),
 }
 
 
@@ -683,6 +688,164 @@ def _props_out_up():
     return props_menu.close_all() if held >= LONG_PRESS_S else props_menu.cancel()
 
 
+# --- Arduino Micro: global controls (multi-device task 1) ---------------------
+
+SHADINGS = ("WIREFRAME", "SOLID", "MATERIAL", "RENDERED")
+INTERPOLATIONS = ("CONSTANT", "LINEAR", "BEZIER", "SINE", "QUAD", "CUBIC", "QUART", "QUINT",
+                  "EXPO", "CIRC", "BACK", "BOUNCE", "ELASTIC")
+EASINGS = ("AUTO", "EASE_IN", "EASE_OUT", "EASE_IN_OUT")
+KEY_EDITORS = ("GRAPH_EDITOR", "DOPESHEET_EDITOR")
+
+
+def _shading():
+    place = _view3d()
+    return place[1].spaces.active.shading.type if place else "NONE"
+
+
+def _xray():
+    place = _view3d()
+    if not place:
+        return False
+    sh = place[1].spaces.active.shading
+    return bool(sh.show_xray_wireframe if sh.type == "WIREFRAME" else sh.show_xray)
+
+
+def shading_step(delta):
+    """ENC 2: Wireframe -> Solid -> Material -> Rendered of the first 3D View (stops at the ends)."""
+    place = _view3d()
+    if not place:
+        return {"CANCELLED"}
+    sh = place[1].spaces.active.shading
+    i = SHADINGS.index(sh.type) if sh.type in SHADINGS else 1
+    sh.type = SHADINGS[max(0, min(len(SHADINGS) - 1, i + (1 if delta > 0 else -1)))]
+    return {"FINISHED"}
+
+
+def _fcurves(obj):
+    """The F-curves of an object's action (Blender 4.4+ slotted actions, else the legacy list)."""
+    ad = obj.animation_data
+    act = ad.action if ad else None
+    if act is None:
+        return []
+    try:
+        from bpy_extras.anim_utils import action_get_channelbag_for_slot
+    except ImportError:
+        return list(getattr(act, "fcurves", ()))
+    bag = action_get_channelbag_for_slot(act, ad.action_slot)
+    return list(bag.fcurves) if bag else []
+
+
+def _key_editor_open():
+    wm = bpy.context.window_manager
+    return any(a.type in KEY_EDITORS for w in (wm.windows if wm else ()) for a in w.screen.areas)
+
+
+def _target_keys():
+    """ENC 3's keys: the keys selected in an open Graph Editor / Dope Sheet, else the keys on
+    the current frame; of the selected objects (in Pose Mode, of the selected bones only)."""
+    ctx = bpy.context
+    selected_only = _key_editor_open()
+    frame = ctx.scene.frame_current
+    keys = []
+    for obj in ctx.selected_objects or ([ctx.view_layer.objects.active] if ctx.view_layer.objects.active else []):
+        bones = None
+        if obj.mode == "POSE":
+            bones = {b.name for b in obj.data.bones if b.select} if hasattr(obj.data, "bones") else None
+        for fc in _fcurves(obj):
+            if bones is not None and fc.data_path.startswith("pose.bones["):
+                name = fc.data_path.split('"')[1] if '"' in fc.data_path else ""
+                if name not in bones:
+                    continue
+            for kp in fc.keyframe_points:
+                if (kp.select_control_point if selected_only else abs(kp.co.x - frame) < 0.5):
+                    keys.append(kp)
+    return keys
+
+
+def _keys_step(attr, values, delta=None):
+    keys = _target_keys()
+    if not keys:
+        raise RuntimeError("no keyframes (select keys in the Graph Editor / Dope Sheet, or go to a keyed frame)")
+    cur = getattr(keys[0], attr)
+    i = values.index(cur) if cur in values else 0
+    if delta is None:  # cycle
+        new = values[(i + 1) % len(values)]
+    else:  # stop at the ends
+        new = values[max(0, min(len(values) - 1, i + (1 if delta > 0 else -1)))]
+    for kp in keys:
+        setattr(kp, attr, new)
+    for fc_area in [a for w in bpy.context.window_manager.windows for a in w.screen.areas]:
+        fc_area.tag_redraw()
+    _keys_note[0] = f"{attr}: {new} ({len(keys)} keys)"
+    return {"FINISHED"}
+
+
+_keys_note = [""]
+
+
+def interpolation_step(delta):
+    """ENC 3: the keys' interpolation, Constant -> Linear -> Bezier -> Sine -> ... (stops at the ends)."""
+    return _keys_step("interpolation", INTERPOLATIONS, delta)
+
+
+def easing_cycle():
+    """ENC 3 push: the keys' easing, Auto -> In -> Out -> In-Out -> Auto."""
+    return _keys_step("easing", EASINGS)
+
+
+def _key_interpolation():
+    try:
+        keys = _target_keys()
+    except Exception:
+        return "NONE"
+    return keys[0].interpolation if keys else "NONE"
+
+
+def _key_easing():
+    try:
+        keys = _target_keys()
+    except Exception:
+        return "NONE"
+    return keys[0].easing if keys else "NONE"
+
+
+def _end_controller_work():
+    global _pick
+    """Before Undo/Redo: end everything the controllers hold (a grab, an adjust, the added
+    object's settings, the menus, the vertex pick), since Blender's undo replaces the data
+    they point at (ed.undo during an adjust crashed Blender, 2026-11-21)."""
+    grab.end_tools()
+    adjust.end()
+    add_config.end()
+    if add_menu.is_open():
+        add_menu.close_all()
+    if props_menu.is_open():
+        props_menu.close_all()
+    _pick = None
+    _delete_disarm()
+
+
+def _undo(op):
+    _end_controller_work()
+    place = _view3d()
+    fn = getattr(bpy.ops.ed, op)
+    if place:
+        with bpy.context.temp_override(window=place[0]):
+            return fn()
+    return fn()
+
+
+def undo():
+    """BTN 2 tap: Blender's Undo (ed.undo from the timer works with nothing held, probed
+    2026-11-29)."""
+    return _undo("undo")
+
+
+def redo():
+    """BTN 2 held 0.5 s: Blender's Redo."""
+    return _undo("redo")
+
+
 ACTIONS = {
     "props_toggle": lambda: props_menu.toggle(),
     "props_step": lambda pulses, amount=0.01: props_menu.step(pulses, amount),
@@ -730,6 +893,8 @@ ACTIONS = {
     "select_by_knob": select_by_knob,
     "camera_move": camera_move, "view_move": view_move,
     "view_projection": view_projection, "orbit_selection_toggle": orbit_selection_toggle,
+    "shading_step": shading_step, "interpolation_step": interpolation_step,
+    "easing_cycle": easing_cycle, "undo": undo, "redo": redo,
 }
 
 

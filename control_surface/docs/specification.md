@@ -1,6 +1,6 @@
 # control_surface — software specification
 
-State: version 0.1.61, 2026-11-28. This page describes what the add-on does
+State: version 0.1.62, 2026-11-29. This page describes what the add-on does
 and how it is built. What each button does today, in one table, is in
 [`../README.md`](../README.md) and, in Portuguese, in
 [`../acoes-4mix.md`](../acoes-4mix.md). The file-by-file as-built notes are in
@@ -41,7 +41,7 @@ platforms other than Windows (`blender_manifest.toml` declares
   installed with `blender --command extension build / install-file`.
 - **MIDI**: WinMM (`winmm.dll` through `ctypes`, nothing to install). With
   Windows MIDI Services (the new Windows 11 stack) a port is multi-client, so
-  two Blenders can open the controller at once (§9.7).
+  two Blenders can open the controller at once (§9.8).
 - **Windows API**: `user32.dll` through `ctypes` to size, place and focus the
   4-Mix window and to read the mouse buttons (`oswindow.py`).
 - **Python**: Blender's bundled Python, with `numpy` (bundled) for snapping.
@@ -69,7 +69,7 @@ mapping behaviour runs in pytest with fakes.
   only does `queue.put(message)`. Everything that touches `bpy` runs on
   Blender's main thread, in a `bpy.app.timers` callback.
 - **The tick.** Every `TICK_S` = 20 ms, `Session.tick()`:
-  1. `engine.set_active(owner_is_me())` (§9.7);
+  1. `engine.set_active(owner_is_me())` (§9.8);
   2. drains up to `MAX_MESSAGES_PER_TICK` = 256 messages through
      `engine.handle()` (§6);
   3. `adjust.flush()` (one re-run of an inset/bevel/loop cut being adjusted);
@@ -91,9 +91,9 @@ mapping behaviour runs in pytest with fakes.
 
 | type | bytes | events |
 |---|---|---|
-| `button` | `press`, `release` `[b0, b1, b2]`, `led` `[b0, b1]` or null | `press`, `release` (a note-off or velocity 0 is a release) |
+| `button` | `press`, `release` `[b0, b1, b2]`, or `[b0, b1]` for any velocity; `led` `[b0, b1]` or null; optional `debounce_ms` (§6) | `press`, `release` (a note-off or velocity 0 is a release) |
 | `absolute` | `cc` `[b0, b1]` | `("value", 0–127)`; optional `center_tap` (§6) |
-| `relative` | `cc`, and `center` or exact `cw`/`ccw` values | `cw` / `ccw` (one per message, whatever the speed) |
+| `relative` | `cc`, and `center` or exact `cw`/`ccw` values; or `cw`/`ccw` as `[b0, b1]` pairs (the direction in the status byte, the Arduino); optional `accumulate`, `idle_ms` (§6) | `cw` / `ccw` (one per message, whatever the speed) |
 | `light` | `led` | output only (PEAK LEDs) |
 | `meter` | `cc` | output only (level bars, used by the intro) |
 
@@ -101,7 +101,9 @@ Plus `port_name_contains` (to find the port), `layers` (§6) and `notes`
 (hardware findings). The 4-Mix profile has 170 controls. Control ids follow
 the manual (`CUE A`, `S1 VOL`, `NAVIGATION`) and, on the decks,
 `<name> <side>/<deck>` plus `+SHIFT` (`IN L/A`, `PLATTER R/B`,
-`CUP L/C+SHIFT`).
+`CUP L/C+SHIFT`). The Arduino Micro profile (`devices/arduino_micro.json`,
+multi-device task 1) has 11: `BTN 1`–`BTN 5`, `ENC 1`–`ENC 3` and
+`ENC 1 push`–`ENC 3 push`, no LEDs.
 
 ### 5.2 Mapping (`mappings/<name>.json`)
 
@@ -126,6 +128,10 @@ the manual (`CUE A`, `S1 VOL`, `NAVIGATION`) and, on the decks,
 - `scales`: `{name: {control, min, max, default}}`: a fader sets a size
   (`step`: S1 VOL, 0.01–0.10 m, 0.01 until it moves).
 - `toggles`: `{name: {control, values}}`: a button steps through values.
+- `long_press`: `{control: ms}` (multi-device task 1): that button also gives
+  the events `tap` (released before `ms`) and `hold` (still held at `ms`,
+  fired once by `update()`); validated: a `tap`/`hold` binding needs its
+  control here. The Arduino's BTN 2: tap = Undo, hold 500 ms = Redo.
 
 `Mapping.validate()` rejects at Connect anything that would fail silently: an
 unknown control, event, state, action or call context, a scale on a
@@ -139,6 +145,13 @@ See `03-message-flow.drawio` and `06-seq-button-press.drawio`.
 1. **Layers from the channel.** A message on a deck channel sets that side's
    deck (`deck_left` A/C, `deck_right` B/D); a change resends every LED.
 2. **Decode** (`Profile.decode`) → `(control id, event)` pairs.
+2b. **Hardware filters** (`Engine._filter`, multi-device task 1): a button
+   with `debounce_ms` holds its release back until that time passed without
+   a new press (`update()` passes it on), so contact bounce gives one press
+   and one release; a relative control with `accumulate: n` passes one
+   `cw`/`ccw` per n net messages, the count restarting after `idle_ms`
+   without one. Then a `long_press` button starts its timer on press and
+   gives `tap` on an early release.
 3. **Centre tap.** An absolute control with `center_tap` (the four FILTERs
    and the EQ knobs) is ignored after Connect until it reaches its centre or
    jumps over it, so it never jumps from an unknown position.
@@ -195,6 +208,9 @@ mapping's toggles), usable in `when` and in indicators:
 | `cursor_axis` | NONE, FREE, X, Y, Z | the 3D cursor grab's axis |
 | `cursor_pick` | true/false | deck A vertex pick (CUP twice) |
 | `snap_mode` | off, grid, geometry | Blender's magnet (`snap.py`) |
+| `shading`, `xray` | WIREFRAME, SOLID, MATERIAL, RENDERED; true/false | first 3D View (Arduino ENC 2) |
+| `playing`, `local_view` | true/false | the screen's playback; the first 3D View's Local View |
+| `key_interpolation`, `key_easing` | the first of ENC 3's keys (below), NONE without keys | the selection's keys |
 
 Actions (`ACTIONS` in `blender_glue.py`):
 
@@ -209,6 +225,7 @@ Actions (`ACTIONS` in `blender_glue.py`):
 | Properties menu (deck B) | `props_toggle`, `props_step(pulses, amount)`, `props_cancel`, `props_close`, `props_out_down`, `props_out_up` |
 | 3D cursor (deck A) | `cursor_grab_start(axis)`, `cursor_save`, `cursor_out`, `cursor_cup`, `cursor_pick_step(pulses)`; `cursor_to_mouse` (unbound) |
 | Snapping | `snap_cycle` |
+| Arduino globals (multi-device task 1) | `shading_step(delta)`, `interpolation_step(delta)`, `easing_cycle`, `undo`, `redo` |
 
 ## 9. Features
 
@@ -367,7 +384,35 @@ sliders, curves):
   menus like SYNC. The keyboard focus is not used for this: Blender gives it
   to the window under the mouse, and another program in front keeps it.
 
-### 9.7 Two Blenders on one controller
+### 9.7 Arduino Micro: global controls (multi-device task 1)
+
+Rafael's board (5 buttons and 3 encoders with a push, no LEDs; Rafael
+2026-11-29), `mappings/arduino_micro.json`. Its state shows only in Blender.
+
+| Control | Turn | Push / press |
+|---|---|---|
+| ENC 1 | timeline frame by frame (`screen.frame_offset` ±1) | Play / Pause (`screen.animation_play`) |
+| ENC 2 | shading of the first 3D View: Wireframe → Solid → Material → Rendered, stops at the ends (`shading_step`) | X-Ray on / off (`view3d.toggle_xray`) |
+| ENC 3 | interpolation of the keys: Constant → Linear → Bézier → Sine → … → Elastic, stops at the ends (`interpolation_step`) | easing Auto → In → Out → In-Out, wraps (`easing_cycle`) |
+| BTN 1 | | Insert Keyframe of the selection (`anim.keyframe_insert`) |
+| BTN 2 | | tap: Undo; held 0.5 s: Redo (`undo` / `redo`) |
+| BTN 3 | | Local View on / off (`view3d.localview`) |
+| BTN 4 | | previous keyframe (`screen.keyframe_jump` next false) |
+| BTN 5 | | next keyframe (`screen.keyframe_jump` next true) |
+
+ENC 3's keys: the keys selected in an open Graph Editor or Dope Sheet, else
+the keys on the current frame; of the selected objects (in Pose Mode only the
+selected bones' F-curves); none → `CANCELLED` with "no keyframes" in the
+panel. Undo/Redo first end what the controllers hold (a grab, an adjust, the
+added object's settings, the menus, the vertex pick, an armed delete:
+`_end_controller_work`), then run `ed.undo`/`ed.redo` with the window in the
+context (they fail their poll without a window, e.g. in `blender -b`).
+Encoders: one step per 4 net messages (§6), so turn slowly; the firmware
+loses pulses on fast spins (multi-device task 14). BTN 4 and BTN 5 were
+chosen in this task (Rafael 2026-11-29: "tomando as decisões necessárias")
+to go with ENC 1's timeline.
+
+### 9.8 Two Blenders on one controller
 
 With Windows MIDI Services both can open the ports. The owner is the Blender
 focused last: each writes its pid to `%TEMP%\control_surface_owner.txt` when

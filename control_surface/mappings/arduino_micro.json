@@ -1,0 +1,108 @@
+{
+ "device": "arduino_micro",
+ "long_press": {
+  "BTN 2": 500
+ },
+ "bindings": [
+  {
+   "control": "ENC 1",
+   "event": "cw",
+   "operator": "screen.frame_offset",
+   "args": {
+    "delta": 1
+   }
+  },
+  {
+   "control": "ENC 1",
+   "event": "ccw",
+   "operator": "screen.frame_offset",
+   "args": {
+    "delta": -1
+   }
+  },
+  {
+   "control": "ENC 1 push",
+   "event": "press",
+   "operator": "screen.animation_play"
+  },
+  {
+   "control": "ENC 2",
+   "event": "cw",
+   "action": "shading_step",
+   "args": {
+    "delta": 1
+   }
+  },
+  {
+   "control": "ENC 2",
+   "event": "ccw",
+   "action": "shading_step",
+   "args": {
+    "delta": -1
+   }
+  },
+  {
+   "control": "ENC 2 push",
+   "event": "press",
+   "operator": "view3d.toggle_xray"
+  },
+  {
+   "control": "ENC 3",
+   "event": "cw",
+   "action": "interpolation_step",
+   "args": {
+    "delta": 1
+   }
+  },
+  {
+   "control": "ENC 3",
+   "event": "ccw",
+   "action": "interpolation_step",
+   "args": {
+    "delta": -1
+   }
+  },
+  {
+   "control": "ENC 3 push",
+   "event": "press",
+   "action": "easing_cycle"
+  },
+  {
+   "control": "BTN 1",
+   "event": "press",
+   "operator": "anim.keyframe_insert"
+  },
+  {
+   "control": "BTN 2",
+   "event": "tap",
+   "action": "undo"
+  },
+  {
+   "control": "BTN 2",
+   "event": "hold",
+   "action": "redo"
+  },
+  {
+   "control": "BTN 3",
+   "event": "press",
+   "operator": "view3d.localview"
+  },
+  {
+   "control": "BTN 4",
+   "event": "press",
+   "operator": "screen.keyframe_jump",
+   "args": {
+    "next": false
+   }
+  },
+  {
+   "control": "BTN 5",
+   "event": "press",
+   "operator": "screen.keyframe_jump",
+   "args": {
+    "next": true
+   }
+  }
+ ],
+ "indicators": []
+}

@@ -4,9 +4,17 @@ Pure Python (no bpy, no MIDI port), so it is tested outside Blender.
 
 A profile JSON holds ``controls``: id -> one of
   {"type": "button",   "press": [b0,b1,b2], "release": [b0,b1,b2], "led": [b0,b1] | null}
+  {"type": "button",   "press": [b0,b1], "release": [b0,b1]} -> any velocity: press = note-on
+                                                    with b2 > 0, release = note-off or b2 == 0
+       optional "debounce_ms": n  -> the engine ignores contact bounce (a release
+                                     followed by a press within n ms is no release)
   {"type": "absolute", "cc": [b0,b1]}                  -> event ("value", b2)
   {"type": "relative", "cc": [b0,b1], "center": 64}   -> "cw" above center, "ccw" below
   {"type": "relative", "cc": [b0,b1], "cw": n, "ccw": m} -> "cw" / "ccw" on exact values
+  {"type": "relative", "cw": [b0,b1], "ccw": [b0,b1]}  -> the direction is in the status
+                                                    byte (e.g. note-on cw, note-off ccw)
+       optional "accumulate": n, "idle_ms": t -> the engine passes one cw/ccw for every
+                                     n net steps; the count restarts after t ms idle
   {"type": "light",    "led": [b0,b1]}                -> output only (e.g. a PEAK LED)
   {"type": "meter",    "cc": [b0,b1]}                 -> output only (a level bar, value 0-127)
 Extra keys (``row``) are ignored.
@@ -37,6 +45,13 @@ class Profile:
             kind = spec.get("type")
             if kind == "button":
                 pairs = {tuple(spec["press"][:2]), tuple(spec["release"][:2])}
+                db = spec.get("debounce_ms")
+                if db is not None and (not isinstance(db, int) or db <= 0):
+                    raise ProfileError(f"control {cid!r}: debounce_ms must be an int > 0")
+            elif kind == "relative" and isinstance(spec.get("cw"), list):
+                if not isinstance(spec.get("ccw"), list) or "cc" in spec:
+                    raise ProfileError(f"control {cid!r}: status-byte directions need cw and ccw pairs, no cc")
+                pairs = {tuple(spec["cw"]), tuple(spec["ccw"])}
             elif kind in ("absolute", "relative"):
                 pairs = {tuple(spec["cc"])}
                 tap = spec.get("center_tap")
@@ -46,6 +61,11 @@ class Profile:
                 continue  # output only: nothing to decode
             else:
                 raise ProfileError(f"control {cid!r}: unknown type {kind!r}")
+            if kind == "relative":
+                acc = spec.get("accumulate")
+                if acc is not None and (not isinstance(acc, int) or acc < 1
+                                        or not isinstance(spec.get("idle_ms", 1), int)):
+                    raise ProfileError(f"control {cid!r}: accumulate must be an int >= 1 (idle_ms an int)")
             for pair in pairs:
                 self._by_pair.setdefault(pair, []).append((cid, spec))
         # Layers: the controller's internal state, followed by the engine.
@@ -85,10 +105,14 @@ class Profile:
         pairs = [(b0, b1)]
         if 0x80 <= b0 <= 0x8F:  # note-off: look up as the note-on of the same channel
             pairs.append((b0 + 0x10, b1))
+        seen = set()
         for pair in pairs:
             for cid, spec in self._by_pair.get(pair, ()):
+                if cid in seen:  # a note-off control also found through its note-on pair
+                    continue
                 ev = self._event(spec, b0, b1, b2)
                 if ev is not None:
+                    seen.add(cid)
                     out.append((cid, ev))
         return out
 
@@ -96,6 +120,12 @@ class Profile:
     def _event(spec, b0, b1, b2):
         kind = spec["type"]
         if kind == "button":
+            if len(spec["press"]) == 2:  # any velocity
+                if [b0, b1] == list(spec["press"]) and 0x90 <= b0 <= 0x9F and b2 > 0:
+                    return PRESS
+                if 0x80 <= b0 <= 0x8F or (0x90 <= b0 <= 0x9F and b2 == 0):
+                    return RELEASE
+                return None
             if [b0, b1, b2] == list(spec["press"]):
                 return PRESS
             if [b0, b1, b2] == list(spec["release"]):
@@ -105,6 +135,12 @@ class Profile:
             return None
         if kind == "absolute":
             return (VALUE, b2)
+        if isinstance(spec.get("cw"), list):  # direction in the status byte
+            if [b0, b1] == list(spec["cw"]):
+                return CW
+            if [b0, b1] == list(spec["ccw"]):
+                return CCW
+            return None
         if "center" in spec:
             if b2 == spec["center"]:
                 return None

@@ -1,6 +1,10 @@
 ## 1. Arduino Micro: device profile and a small test mapping
 
-- **Status:** planned.
+- **Status:** done (2026-11-29, add-on 0.1.62, branch `1-arduino-micro-profile`).
+- **Correction (Rafael, 2026-11-29):** the board has **8 keys and 3
+  encoders**: 5 buttons and the 3 encoders' pushes (not 3 buttons). BTN 4 and
+  BTN 5 were left to this task ("tomando as decisões necessárias"): previous
+  / next keyframe, next to ENC 1's timeline.
 - **Depends on:** dj-tech task 51 (0.1.53). Hardware: Rafael's Arduino Micro
   MIDI board (USB `2341:8037`, port name "Arduino Micro").
 - **Contract:**
@@ -32,7 +36,7 @@
       (proposed, confirm with Rafael). Later, not here: easing strength
       (Bézier handle size).
     - `engine.py`: a press held for a time (Button 2's Redo at 0.5 s) — the
-      engine has hold *layers* (`engine.py:181`) but no timed long press;
+      engine has hold *layers* (`engine.py:193`) but no timed long press;
       if this grows past a small binding option, split it into its own task.
     - `README.md`, `CLAUDE.md`, `docs/specification.md` (a second device),
       `acoes-4mix.md` (an Arduino Micro table), version bump.
@@ -56,3 +60,17 @@
   that's an Arduino task, not this one.
 - **Tests:** pytest: the profile loads and decodes the probe's messages;
   the test mapping validates. Hardware: each control acts in Blender.
+- **As built (2026-11-29):**
+  - Probe: `tools/probe_echo.py` got `[seconds] [port] [--no-echo]`; two
+    logs in `G:\mocap-studio-downloads\review\2026-11-29\` (slow turns, then
+    fast spins). Keys: notes 00–07 on channel 1 (BTN 1–5 = 01–05, pushes
+    06/00/07), contact bounce 1–6 ms. Encoders: notes 01/00/02 on channel 2,
+    91 = cw, 81 = ccw, noisy (fast spins lose edges). No LEDs.
+  - Engine: `debounce_ms` (30), `accumulate` (4, `idle_ms` 200),
+    `long_press` with `tap`/`hold` (BTN 2: Undo / Redo at 500 ms). Replaying
+    both logs gave exactly the presses Rafael made.
+  - Undo/Redo: `ed.undo` from the timer works with nothing held (windowed
+    probe, 2026-11-29); the action ends the controllers' tools first.
+  - Not verified with the hardware in Blender yet: the windowed check and
+    Rafael's run come at the end of the spike (his order, 2026-11-29).
+  - Open: the encoders need the firmware (task 14).

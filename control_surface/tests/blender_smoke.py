@@ -80,6 +80,46 @@ control_surface.unregister()  # must release the ports and turn LEDs off
 assert fin.closed and fout.closed
 assert set(fout.sent[-4:]) == {(0x90, n, 0) for n in (CUE_A, CUE_B, CUE_C, CUE_D)}, fout.sent
 
+# Arduino Micro (multi-device task 1): encoder 1 steps the frame (4 messages a step),
+# BTN 1 keys the selection, encoder 3 steps the keys' interpolation, its push the easing.
+import time  # noqa: E402
+
+control_surface.register()
+bpy.ops.wm.read_homefile(use_empty=False)
+cube = bpy.data.objects["Cube"]
+bpy.context.view_layer.objects.active = cube
+cube.select_set(True)
+fin, fout = FakeIn(), FakeOut()
+s = blender_glue.connect(mapping_path=blender_glue.HERE / "mappings" / "arduino_micro.json",
+                         midi_in=fin, midi_out=fout, intro=False)
+
+
+def arduino(*m):
+    s.queue.put(m)
+    s.tick()
+
+
+def key(note):
+    arduino(0x90, note, 0x40)
+    arduino(0x80, note, 0x00)
+    time.sleep(0.05)  # past debounce_ms
+    s.tick()
+
+
+f0 = bpy.context.scene.frame_current
+for _ in range(8):
+    arduino(0x91, 0x01, 0x40)
+assert bpy.context.scene.frame_current == f0 + 2, bpy.context.scene.frame_current
+key(0x01)  # BTN 1: keyframe
+assert blender_glue._fcurves(cube), s.engine.last_error
+for _ in range(4):
+    arduino(0x91, 0x02, 0x40)
+assert blender_glue._key_interpolation() == "SINE", (blender_glue._key_interpolation(), s.engine.last_error)
+key(0x07)  # ENC 3 push: easing
+assert blender_glue._key_easing() == "EASE_IN", s.engine.last_error
+control_surface.unregister()
+assert fin.closed and fout.closed
+
 ins, outs = winmm.list_ports()
 print("WinMM ports:", ins, outs)
 if not any("4-mix" in n.lower() for n in ins):

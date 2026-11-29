@@ -22,6 +22,9 @@ Mapping JSON:
     "toggles": {                               # optional: a button steps through values
       "sync_c": {"control": "SYNC L/C", "values": ["off", "on", "blink"]}
     },                                         # each press -> next value (wraps); a state
+    "long_press": {"BTN 2": 500},              # optional: these buttons also give "tap"
+                                               # (released before the time) and "hold"
+                                               # (still held at the time, fired once then)
     "scales": {                                # optional: a fader sets a size
       "step": {"control": "S1 VOL", "min": 0.01, "max": 0.10, "default": 0.01}
     },                                         # a binding's "scale": "step" multiplies
@@ -44,7 +47,8 @@ import json
 from .leds import LedDriver
 from .profile import CCW, CW, PRESS, RELEASE, VALUE
 
-EVENTS = (PRESS, RELEASE, CW, CCW, VALUE)  # "value": absolute controls, the action gets value=
+TAP, HOLD = "tap", "hold"  # long_press buttons: a short press, or held past the time
+EVENTS = (PRESS, RELEASE, CW, CCW, VALUE, TAP, HOLD)  # "value": absolute controls, the action gets value=
 LOOKS = ("on", "blink")
 CALLS = ("EXEC_DEFAULT", "INVOKE_DEFAULT")  # how an operator is called (Blender execution context)
 UNKNOWN = "UNKNOWN"  # a select layer before its first press
@@ -63,6 +67,7 @@ class Mapping:
         self.indicators = list(data.get("indicators", []))
         self.scales = dict(data.get("scales", {}))
         self.toggles = dict(data.get("toggles", {}))
+        self.long_press = dict(data.get("long_press", {}))
 
     @classmethod
     def load(cls, path):
@@ -90,6 +95,11 @@ class Mapping:
                 if name not in known:
                     raise MappingError(f"{who}: unknown state {name!r} in when")
 
+        for cid, ms in self.long_press.items():
+            if profile.controls.get(cid, {}).get("type") != "button":
+                raise MappingError(f"long_press {cid!r}: control must be a button")
+            if not isinstance(ms, int) or ms <= 0:
+                raise MappingError(f"long_press {cid!r}: time must be ms > 0")
         for name, sc in self.scales.items():
             if profile.controls.get(sc.get("control"), {}).get("type") != "absolute":
                 raise MappingError(f"scale {name!r}: control must be an absolute control (fader/knob)")
@@ -111,6 +121,8 @@ class Mapping:
                 raise MappingError(f"binding {b['control']!r}: call must be one of {CALLS}")
             if b["event"] == VALUE and ("action" not in b or profile.controls[b["control"]]["type"] != "absolute"):
                 raise MappingError(f"binding {b['control']!r}: event 'value' needs an absolute control and an action")
+            if b["event"] in (TAP, HOLD) and b["control"] not in self.long_press:
+                raise MappingError(f"binding {b['control']!r}: event {b['event']!r} needs the control in long_press")
             if "scale" in b and b["scale"] not in self.scales:
                 raise MappingError(f"binding {b['control']!r}: unknown scale {b['scale']!r}")
             if "flash_ms" in b and (profile.led(b["control"]) is None
@@ -194,6 +206,9 @@ class Engine:
             if addr not in self._leds:
                 self._leds.append(addr)
         self._flash = {}  # LED address -> (clock ms until which it shows, look)
+        self._bounce = {}  # debounced button -> clock ms of a release not yet passed on
+        self._acc = {}     # accumulating relative control -> [net steps, clock ms of the last]
+        self._long = {}    # long_press button held -> [clock ms of the press, hold fired]
 
     def state(self, name, cache=None):
         """A layer state, or a Blender state (cached per call site)."""
@@ -253,37 +268,99 @@ class Engine:
         if self._track_channels(b0):
             self.leds.resend()
         for cid, event in self.profile.decode(b0, b1, b2):
-            if isinstance(event, tuple) and event[0] == VALUE and not self._tap_ok(cid, event[1]):
-                continue
-            if isinstance(event, tuple) and event[0] == VALUE:
-                for name, sc in self.mapping.scales.items():
-                    if sc["control"] == cid:
-                        self.scales[name] = sc["min"] + (sc["max"] - sc["min"]) * event[1] / 127
-            if event in (PRESS, RELEASE):
-                # The 4-Mix may change a button's LED by itself when it is
-                # pressed or released: send that LED again on the next tick.
-                led = self.profile.led(cid)
-                if led is not None:
-                    self.leds.forget(led)
+            event = self._filter(cid, event)
+            if event is not None:
+                self._dispatch(cid, event)
+
+    def _filter(self, cid, event):
+        """Hardware filters of the profile: contact bounce and noisy encoders.
+
+        A debounced button's release is held back (passed on by update() once
+        debounce_ms went by without a new press); a press inside that time
+        cancels it, so the bounce gives neither a release nor a second press.
+        An accumulating relative control passes one cw/ccw per `accumulate`
+        net steps; the count restarts after `idle_ms` without a message.
+        """
+        spec = self.profile.controls[cid]
+        now = self._clock()
+        if "debounce_ms" in spec:
+            if event == RELEASE:
+                self._bounce[cid] = now
+                return None
+            if event == PRESS and self._bounce.pop(cid, None) is not None:
+                return None  # still held: the release was a bounce
+        n = spec.get("accumulate")
+        if n and event in (CW, CCW):
+            acc = self._acc.get(cid)
+            if acc is None or now - acc[1] > spec.get("idle_ms", 200):
+                acc = [0, now]
+            acc[0] += 1 if event == CW else -1
+            acc[1] = now
+            self._acc[cid] = acc
+            if abs(acc[0]) < n:
+                return None
+            acc[0] = 0
+        return event
+
+    def _flush_filters(self, now):
+        """Pass on the releases whose bounce time is over; fire due holds."""
+        for cid, t in list(self._bounce.items()):
+            if now - t >= self.profile.controls[cid]["debounce_ms"]:
+                del self._bounce[cid]
+                self._dispatch(cid, RELEASE)
+        for cid, held in list(self._long.items()):
+            if not held[1] and now - held[0] >= self.mapping.long_press[cid]:
+                held[1] = True
+                self._bindings(cid, HOLD, None)
+
+    def _dispatch(self, cid, event):
+        """One decoded (and filtered) event: layers, scales, toggles, then the bindings."""
+        if isinstance(event, tuple) and event[0] == VALUE and not self._tap_ok(cid, event[1]):
+            return
+        if isinstance(event, tuple) and event[0] == VALUE:
+            for name, sc in self.mapping.scales.items():
+                if sc["control"] == cid:
+                    self.scales[name] = sc["min"] + (sc["max"] - sc["min"]) * event[1] / 127
+        if event in (PRESS, RELEASE):
+            # The 4-Mix may change a button's LED by itself when it is
+            # pressed or released: send that LED again on the next tick.
+            led = self.profile.led(cid)
+            if led is not None:
+                self.leds.forget(led)
+        if event == PRESS:
+            for name, t in self.mapping.toggles.items():
+                if t["control"] == cid:
+                    vals = t["values"]
+                    self.toggles[name] = vals[(vals.index(self.toggles[name]) + 1) % len(vals)]
+        if self._track_layers(cid, event):
+            # The controller now shows another deck/layer: send every LED again.
+            self.leds.resend()
+        value = None
+        if isinstance(event, tuple) and event[0] == VALUE:
+            event, value = VALUE, event[1]
+        if cid in self.mapping.long_press:
             if event == PRESS:
-                for name, t in self.mapping.toggles.items():
-                    if t["control"] == cid:
-                        vals = t["values"]
-                        self.toggles[name] = vals[(vals.index(self.toggles[name]) + 1) % len(vals)]
-            if self._track_layers(cid, event):
-                # The controller now shows another deck/layer: send every LED again.
-                self.leds.resend()
-            value = None
-            if isinstance(event, tuple) and event[0] == VALUE:
-                event, value = VALUE, event[1]
-            if not self.active:
-                continue
-            if self.on_event is not None:
-                self.on_event(cid, event)
-            for b in self.mapping.bindings:
-                if b["control"] == cid and b["event"] == event and self._when_ok(b):
-                    self._fire(cid, event, b, value)
-                    break  # first match wins
+                self._long[cid] = [self._clock(), False]
+            elif event == RELEASE:
+                held = self._long.pop(cid, None)
+                if held is not None and not held[1] and self.active:
+                    self._bindings(cid, RELEASE, None)
+                    self._bindings(cid, TAP, None, on_event=False)
+                    return
+        if not self.active:
+            return
+        self._bindings(cid, event, value)
+
+    def _bindings(self, cid, event, value, on_event=True):
+        """Run the first binding of (control, event) whose `when` matches."""
+        if not self.active:
+            return
+        if on_event and self.on_event is not None:
+            self.on_event(cid, event)
+        for b in self.mapping.bindings:
+            if b["control"] == cid and b["event"] == event and self._when_ok(b):
+                self._fire(cid, event, b, value)
+                break  # first match wins
 
     def _tap_ok(self, cid, value):
         """A centre-tap knob counts only once it has reached or crossed its centre."""
@@ -386,6 +463,7 @@ class Engine:
     def update(self):
         """Read the states and drive the LEDs; call this often (e.g. every 20 ms)."""
         now = self._clock()
+        self._flush_filters(now)
         if self._intro is not None and self._play_intro(now):
             return
         cache = {}

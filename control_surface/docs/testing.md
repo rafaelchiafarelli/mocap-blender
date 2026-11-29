@@ -4,7 +4,7 @@ Three levels, from cheapest to the hardware.
 
 ## 1. pytest (every commit)
 
-From the `mocap-blender` root: `pytest -q` (177 tests + 1 skipped without numpy, 2026-11-28, ~1.5 s).
+From the `mocap-blender` root: `pytest -q` (188 tests + 1 skipped without numpy, 2026-11-29, ~2 s).
 
 | File | What |
 |---|---|
@@ -90,7 +90,10 @@ They are not collected by pytest (named `check_*`). `run.sh` deletes the
 
 ## 3. Hardware
 
-- `tools/probe_echo.py`: echoes every message back and logs it (LED checks).
+- `tools/probe_echo.py`: echoes every message back and logs it (LED checks);
+  `[seconds] [port] [--no-echo]` pick another device and only log (the
+  Arduino Micro was probed with `1200 "Arduino Micro" --no-echo`,
+  2026-11-29).
 - `tools/probe_sysex.py`: sends one SysEx message and logs the answer.
 - **The debug log** (see [`usage.md`](usage.md#debugging-a-problem)) is the
   record of a hardware session: every message in and out with its decoded
