@@ -829,7 +829,10 @@ Blender state → LED messages to the controller.
   connected in the opensew Blender, Blender crashed executing address 0x2B
   ~1.5 min after Connect all, with no Python stack in its crash file; the
   suspect is a WinMM callback thread (two devices at once is new in
-  0.1.62). Open, not reproduced yet.
+  0.1.62). Found with Rafael the same day: the overlay's draw handler (it read
+  Blender's state while the 4-Mix window was being built); fixed in 0.1.65
+  by building the overlay in the timer (`surface_windows.refresh`). The
+  faulthandler stays.
 - **Exclusive ports** (older Windows MIDI stack): a Windows MIDI port opens in one program at a time.
   Disconnect (or disabling the add-on, `blender_glue.py:1582`) releases it.
   While another program holds it, Connect reports "port in use".

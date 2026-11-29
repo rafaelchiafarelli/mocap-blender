@@ -441,8 +441,12 @@ loses pulses on fast spins (multi-device task 14).
 `surface_windows.py` + `surface_view.py`, generated from the profiles and
 mappings, nothing drawn by hand per device:
 
+- **Built in the timer, painted in the draw** (0.1.65): `surface_windows.refresh()`
+  makes the texts and cells; the draw handlers only paint them. Reading
+  Blender's state inside a draw handler crashed Blender when deck A's IN
+  opened the 4-Mix window (2026-11-29).
 - **Overlay** (on by default; panel: "Overlay in the 3D View"): bottom right
-  of every 3D View, one line per connected device — its `status` items, the
+  of the main window's 3D Views, one line per connected device — its `status` items, the
   scales, what it acts on (pins), standby. The VAVE6412 has no display, so
   its channels will go here too (task 9).
 - **Device window** (the window button of a device's box): a floating
