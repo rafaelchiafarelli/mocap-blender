@@ -1,5 +1,10 @@
 ## 57. SYNC lit only when there is something to record; it blinks 3 times when it records
 
+- **Status:** postponed (Rafael, 2026-11-29: "cancele o teste da tarefa 57 e
+  vamos shiftar ela para depois"). The code is in 0.1.61 and later (commit
+  768d954) and installed; its windowed check and the validation round were
+  not run and are cancelled for now. It comes back after the multi-device
+  spike; until then it is not done, and nothing built on it counts on it.
 - **Depends on:** task 56.
 - **Contract:**
   - In: Rafael (2026-11-28): when SYNC records, make it blink 3 times and
