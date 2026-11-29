@@ -1,6 +1,6 @@
 # DJ-Tech 4-Mix no Blender — ações (add-on control_surface 0.1.62)
 
-Atualizado em 2026-11-29. "Object" e "Edit" indicam o modo do Blender em que a
+Atualizado em 2026-11-29 (Arduino, painel e telas). "Object" e "Edit" indicam o modo do Blender em que a
 ação funciona; "—" = sem efeito nesse modo.
 
 ## Fileira de cima
@@ -106,8 +106,8 @@ ação funciona; "—" = sem efeito nesse modo.
 | 38 | LEDs mostram o estado do Blender (mudar pelo teclado também muda o LED); o LED de um botão é reenviado depois de cada toque. |
 | 39 | Troca de deck: os LEDs daquele deck acendem um por um e voltam ao estado. |
 | 40 | Connect: animação de abertura com todos os LEDs (~1,3 s). |
-| 41 | Dois Blenders abertos: o controlador pertence ao último em que se clicou; o outro mostra "Standby". |
-| 42 | Painel DJ-Tech (barra lateral N): status, decks/SHIFT, passo, estado das ferramentas e do dono, último erro, botão Debug log (grava em %TEMP%\control_surface_midi.log). |
+| 41 | Dois Blenders abertos: cada controlador pertence ao último Blender em que se clicou; o outro mostra "Standby" na caixa daquele controlador. |
+| 42 | Painel DJ-Tech (barra lateral N): uma caixa por controlador (4-Mix, Arduino) com status, decks/SHIFT, passo, estado das ferramentas, último erro e botão Debug log (grava em %TEMP%\control_surface_midi.log). Veja "Painel e telas" abaixo. |
 
 ## Sem função ainda
 
@@ -136,3 +136,18 @@ pulsos quando gira rápido (um passo = 4 mensagens líquidas).
 | A9 | BTN 3 | Local View liga / desliga | ✔ | ✔ |
 | A10 | BTN 4 | chave anterior | ✔ | ✔ |
 | A11 | BTN 5 | próxima chave | ✔ | ✔ |
+
+No Arduino, ENC 3, BTN 1 e BTN 3 agem nos objetos fixados nele (P3), se houver;
+senão, na seleção.
+
+## Painel e telas (vários controladores, 0.1.62)
+
+Adicionado em 2026-11-29 (multi-device, tarefas 2, 6, 10 e 13).
+
+| # | Onde | O que faz |
+|---|---|---|
+| P1 | Painel: **Connect all** / **Disconnect all** | conecta todos os controladores ligados no USB (4-Mix e Arduino) ao mesmo tempo, ou desconecta todos |
+| P2 | Caixa de cada controlador: **Connect** / ✕ | conecta ou desconecta só aquele; os outros continuam funcionando |
+| P3 | Caixa: botão do alfinete (**Pin selection**) | fixa os objetos selecionados naquele controlador: ele passa a agir neles, qualquer que seja a seleção (ex.: o Arduino põe chave no personagem enquanto você seleciona outra coisa); a seleção e o modo não mudam. Mostra "acts on: …"; o ✕ ao lado solta e ele volta a seguir a seleção. Fica salvo no .blend; objeto apagado aparece como aviso |
+| P4 | Painel: **Overlay in the 3D View** | liga/desliga as linhas de status no canto inferior direito da 3D View, uma por controlador (modo, decks, snap, grade, passo; no Arduino: quadro, play, shading, interpolação; e "acts on" quando há objetos fixados) |
+| P5 | Caixa: botão de janela | abre/fecha a janela flutuante daquele controlador, desenhada como o aparelho: cada controle com o que faz agora (segue modo, menus e troca de deck), o rótulo com SHIFT em dourado, e a luz — laranja = aceso, borda laranja piscando = piscando, cinza = com função, apagado = livre. Fica por cima dos outros programas; a posição é lembrada. Fecha sozinha ao desconectar |
