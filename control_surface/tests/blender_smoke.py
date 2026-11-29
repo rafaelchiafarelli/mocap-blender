@@ -141,6 +141,30 @@ for _ in range(4):
 blender_glue._timer()
 assert bpy.context.scene.frame_current == f1, bpy.context.scene.frame_current
 bpy.ops.object.mode_set(mode="OBJECT")
+
+# Pinned targets (multi-device task 6): the Arduino acts on its pinned object, not on the
+# selection; the selection and the active object stay as they are.
+from control_surface import targets  # noqa: E402
+
+bpy.ops.object.select_all(action="DESELECT")
+cube.select_set(True)
+bpy.context.view_layer.objects.active = cube
+assert targets.pin_selection("arduino_micro") == 1 and targets.pinned("arduino_micro") == [cube]
+bpy.ops.mesh.primitive_monkey_add(location=(3, 0, 0))
+monkey = bpy.context.view_layer.objects.active
+assert monkey.select_get() and not cube.select_get()
+cube.animation_data_clear()
+key(0x01)  # BTN 1: keys the pinned cube
+assert blender_glue._fcurves(cube) and not blender_glue._fcurves(monkey), s.engine.last_error
+assert bpy.context.view_layer.objects.active is monkey and monkey.select_get() and not cube.select_get()
+cube.name = "Pinned"
+assert targets.pinned("arduino_micro") == [cube]  # survives a rename
+targets.clear("arduino_micro")
+key(0x01)  # no pins: follows the selection again
+assert blender_glue._fcurves(monkey), s.engine.last_error
+targets.pin_selection("arduino_micro")
+bpy.data.objects.remove(monkey)
+assert targets.pinned("arduino_micro") == [] and targets.missing("arduino_micro") == 1
 control_surface.unregister()
 assert fin.closed and fout.closed and not blender_glue._sessions
 

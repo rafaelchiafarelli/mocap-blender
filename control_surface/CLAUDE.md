@@ -7,7 +7,7 @@ actions, and LEDs show Blender's state, whoever changed it. Plan:
 
 **Entry points:**
 - In Blender: the **DJ-Tech** tab in the 3D View sidebar (N panel), with
-  Connect / Disconnect (`blender_glue.py:1206`).
+  Connect / Disconnect (`blender_glue.py:1216`).
 - `register()` / `unregister()` in `__init__.py`.
 - Pure Python: `Profile.load` (`profile.py:93`), `Mapping.load`
   (`engine.py:73`), `Engine` (`engine.py:155`).
@@ -317,6 +317,17 @@ Blender state → LED messages to the controller.
   call, so a quick click between two checks counts), `cursor()`, and the
   pure `outside_click(was_down, down, cursor, rect)`. Sets the user32
   signatures so handles are not truncated.
+- `targets.py` — pinned targets (multi-device task 6): `Scene.control_surface_pins`
+  (a collection of `CONTROLSURFACE_PG_pin` {`device`, `object` pointer}, saved
+  with the .blend, survives renames); `pinned(device)` (pins whose object is
+  still in the scene), `missing(device)` (pins to deleted objects),
+  `pin_selection(device)` (the selection, active first, replaces that
+  device's pins), `clear(device)`, `override(device)` (temp_override members:
+  `active_object`, `object`, `selected_objects`, `selected_editable_objects`,
+  `editable_objects`; in Pose Mode also `selected_pose_bones`,
+  `selected_pose_bones_from_active_object`, `active_pose_bone`) and
+  `acting_on(device)`, the context manager around a session's operators and
+  actions. The real selection and mode never change.
 - `snap.py` — snapping (task 45). The state is Blender's magnet:
   `mode()` is `off` (`use_snap` off), `grid` (elements only GRID /
   INCREMENT) or `geometry` (any other element); `cycle()` (VINYL MODE)
@@ -352,8 +363,11 @@ Blender state → LED messages to the controller.
   - **`Session`** (`blender_glue.py:1008`) loads mapping + profile, validates
     the mapping against `STATES` and `ACTIONS`, finds and opens the ports by
     `port_name_contains`, builds the `Engine`, and starts the intro unless
-    `intro=False` (`blender_glue.py:1054`). `key` = the mapping's file stem,
-    `status` its panel text; `tick()` sets `_current` around `_tick()`.
+    `intro=False` (`blender_glue.py:1064`). `key` = the mapping's file stem,
+    `status` its panel text; `tick()` sets `_current` around `_tick()`. The
+    engine gets `run_op` / `run_act`, which wrap `run_operator` /
+    `run_action` in `targets.acting_on(device)` (task 6: a device with pins
+    acts on them).
   - **Several devices** (multi-device task 2): `_sessions` (mapping stem →
     Session), `MAPPINGS` (the bundled ones, the panel's rows), `_status`
     (text of a row not connected), `session_for(device)`, `connect
@@ -451,8 +465,10 @@ Blender state → LED messages to the controller.
     `initiatives/bugs/epics/control-surface/tasks/1-controller-operators-make-no-undo-step.md`).
   - **Operators and panel:** Connect / Disconnect / Debug take a `mapping`
     (stem; empty = all, "Connect all"); the panel has a box per device with
-    its status, standby, debug button, and also shows the layer states
-    (`blender_glue.py:1289`), the scales in cm (`blender_glue.py:1296`) and
+    its status, standby, debug button, "acts on: …" with Pin selection /
+    clear (`control_surface.pin`, task 6) and the deleted pins, and also
+    shows the layer states
+    (`blender_glue.py:1316`), the scales in cm (`blender_glue.py:1335`) and
     the viewport grid.
 - `devices/dj_tech_4mix.json` — DJ-Tech 4-Mix profile: 170 controls
   (125 buttons, 30 absolute CCs, 9 relative controls, 4 lights, 2 meters),
@@ -667,6 +683,10 @@ Blender state → LED messages to the controller.
     - (task 2) connects the 4-Mix test mapping next to the Arduino: both act
       in one timer tick, the 4-Mix drives its LEDs, disconnecting it leaves
       the Arduino working, unregister closes both;
+    - (task 6) the Arduino with the cube pinned keys the cube while a
+      monkey is selected and active (selection unchanged), the pin survives
+      a rename, cleared pins follow the selection, a deleted object counts as
+      missing;
     - connects the Arduino mapping with fake ports: ENC 1 steps the frame
       (8 messages = 2 frames), BTN 1 keys the cube, ENC 3 sets SINE, its
       push EASE_IN;
@@ -691,7 +711,7 @@ Blender state → LED messages to the controller.
 
 - **Threads:** WinMM calls `MidiIn`'s callback on its own thread. The callback
   only puts the message on a queue. `bpy` is touched only from the timer, on
-  the main thread (`blender_glue.py:1090`).
+  the main thread (`blender_glue.py:1100`).
 - **First match wins:** for one control event only one binding runs, so a
   binding with a `when` placed before one without acts as "if … otherwise"
   (e.g. CUE C: in Right view go Left, otherwise go Right).
@@ -727,7 +747,7 @@ Blender state → LED messages to the controller.
   knob gates followed, no binding runs, nothing is sent; on return every LED
   is resent. Injected ports (tests) are always active.
 - **Exclusive ports** (older Windows MIDI stack): a Windows MIDI port opens in one program at a time.
-  Disconnect (or disabling the add-on, `blender_glue.py:1309`) releases it.
+  Disconnect (or disabling the add-on, `blender_glue.py:1349`) releases it.
   While another program holds it, Connect reports "port in use".
 - **`bpy.ops` from the timer makes no undo step** and does not register the
   operator (no Adjust Last Operation panel) unless called with its undo

@@ -15,7 +15,7 @@ from pathlib import Path
 import bpy
 from mathutils import Matrix, Vector
 
-from . import add_config, add_menu, adjust, grab, grid_sizes, knob_select, menu_window, props_menu, snap, tour
+from . import add_config, add_menu, adjust, grab, grid_sizes, knob_select, menu_window, props_menu, snap, targets, tour
 
 grab.END_TOOLS_HOOKS.append(adjust.end)
 from .engine import Engine, Mapping
@@ -1045,9 +1045,19 @@ class Session:
                 midi_out.send(*m)
             self._log("OUT" if self.engine.active else "out(standby, not sent)", m)
 
+        device = mapping.device
+
+        def run_op(name, args, call="EXEC_DEFAULT"):  # on the device's pins, if any (task 6)
+            with targets.acting_on(device):
+                return run_operator(name, args, call)
+
+        def run_act(name, args):
+            with targets.acting_on(device):
+                return run_action(name, args)
+
         self.engine = Engine(
-            profile, mapping, send, run_operator, read_state,
-            lambda: int(time.monotonic() * 1000), run_action,
+            profile, mapping, send, run_op, read_state,
+            lambda: int(time.monotonic() * 1000), run_act,
         )
         self.engine.on_event = on_event
         if intro:
@@ -1253,6 +1263,23 @@ class CONTROLSURFACE_OT_debug(bpy.types.Operator):
         return {"FINISHED"}
 
 
+class CONTROLSURFACE_OT_pin(bpy.types.Operator):
+    """Pin the selected objects to this controller: it acts on them, not on the selection (task 6)"""
+    bl_idname = "control_surface.pin"
+    bl_label = "Pin selection"
+
+    device: bpy.props.StringProperty()
+    clear: bpy.props.BoolProperty(default=False)
+
+    def execute(self, context):
+        if self.clear:
+            targets.clear(self.device)
+        elif not targets.pin_selection(self.device):
+            self.report({"WARNING"}, "nothing selected to pin")
+            return {"CANCELLED"}
+        return {"FINISHED"}
+
+
 class CONTROLSURFACE_PT_panel(bpy.types.Panel):
     bl_label = "Control Surface"
     bl_space_type = "VIEW_3D"
@@ -1287,6 +1314,18 @@ class CONTROLSURFACE_PT_panel(bpy.types.Panel):
             layers = s.engine.layers
             if layers:
                 col.label(text="  ".join(f"{k}: {v}" for k, v in layers.items()))
+            dev = s.engine.mapping.device
+            pins = targets.pinned(dev)
+            prow = col.row(align=True)
+            prow.label(text=("acts on: " + ", ".join(o.name for o in pins)) if pins else "acts on: the selection",
+                       icon="PINNED" if pins else "UNPINNED")
+            op = prow.operator(CONTROLSURFACE_OT_pin.bl_idname, text="", icon="PINNED")
+            op.device, op.clear = dev, False
+            if pins or targets.missing(dev):
+                op = prow.operator(CONTROLSURFACE_OT_pin.bl_idname, text="", icon="X")
+                op.device, op.clear = dev, True
+            if targets.missing(dev):
+                col.label(text=f"{targets.missing(dev)} pinned object(s) deleted: skipped", icon="ERROR")
             if s.engine.mapping.device == "dj_tech_4mix":
                 col.label(text=(f"sync: {grab.sync_mode()}  scale: {grab.tool_mode('SCALE')}  "
                                 f"rotate: {grab.tool_mode('ROTATE')}  cage: {grab.cage_on()}  "
@@ -1298,10 +1337,11 @@ class CONTROLSURFACE_PT_panel(bpy.types.Panel):
                 col.label(text=s.engine.last_error, icon="ERROR")
 
 
-CLASSES = grab.CLASSES + menu_window.CLASSES + (CONTROLSURFACE_OT_cursor_to_mouse, CONTROLSURFACE_OT_debug, CONTROLSURFACE_OT_connect, CONTROLSURFACE_OT_disconnect, CONTROLSURFACE_PT_panel)
+CLASSES = grab.CLASSES + menu_window.CLASSES + (CONTROLSURFACE_OT_cursor_to_mouse, CONTROLSURFACE_OT_debug, CONTROLSURFACE_OT_connect, CONTROLSURFACE_OT_disconnect, CONTROLSURFACE_OT_pin, CONTROLSURFACE_PT_panel)
 
 
 def register():
+    targets.register()
     for c in CLASSES:
         bpy.utils.register_class(c)
 
@@ -1316,3 +1356,4 @@ def unregister():
     menu_window.close()  # release the ports, or they stay locked until Blender quits
     for c in reversed(CLASSES):
         bpy.utils.unregister_class(c)
+    targets.unregister()

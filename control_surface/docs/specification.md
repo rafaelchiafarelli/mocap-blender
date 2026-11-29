@@ -56,7 +56,7 @@ See `01-components.drawio` and `02-classes.drawio`.
 | Controller I/O | `winmm.py` | WinMM |
 | Pure core (no `bpy`, unit-tested) | `profile.py`, `engine.py`, `leds.py`, `knob_select.py`, `oswindow.py` | nothing but the standard library |
 | Blender glue | `blender_glue.py` (a Session per device, one timer, STATES, ACTIONS, panel, operators) | the core, `bpy` |
-| Tools | `grab.py`, `snap.py`, `adjust.py`, `add_menu.py`, `props_menu.py`, `menu_window.py` | `bpy`, `bmesh`, `numpy` |
+| Tools | `grab.py`, `snap.py`, `adjust.py`, `add_menu.py`, `props_menu.py`, `menu_window.py`, `targets.py` | `bpy`, `bmesh`, `numpy` |
 | Data | `devices/dj_tech_4mix.json`, `mappings/blender_modes.json`; `devices/arduino_micro.json`, `mappings/arduino_micro.json` | — |
 
 The core receives Blender and the MIDI port as callables (`send`,
@@ -78,6 +78,15 @@ mapping behaviour runs in pytest with fakes.
   state is shared: a grab started by one is seen by every device's LEDs.
   The bundled mappings (`MAPPINGS`) are the panel's rows; ports are found
   by `port_name_contains` (two identical devices: D2, not needed yet).
+- **Pinned targets** (multi-device task 6, `targets.py`): a device with
+  objects pinned to it (panel: Pin selection) runs its operators and actions
+  inside `temp_override(active_object, object, selected_objects, …)` of
+  those objects (with the selected pose bones in Pose Mode), so the real
+  selection and mode do not change; without pins it follows the selection.
+  The pins are object pointers in `Scene.control_surface_pins` (saved with
+  the .blend, kept across renames); a deleted object is skipped and shown.
+  The design: hand-held devices on pinned targets, only the 4-Mix on the
+  selection (`initiatives/control-surface/epics/multi-device/design-2026-11-28.md` §4).
 - **The tick.** Every `TICK_S` = 20 ms, each `Session.tick()`:
   1. `engine.set_active(owner_is_me())` (§9.8; one owner file per device);
   2. drains up to `MAX_MESSAGES_PER_TICK` = 256 messages through

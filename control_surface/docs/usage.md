@@ -31,6 +31,12 @@ Blender on G: (open it with `G:\mocap-studio-downloads\review\2026-11-20\abrir_b
 4. A box's ✕ (or **Disconnect all**, or closing Blender) releases its ports
    and turns its LEDs off; the other controllers go on.
 
+**Pinned targets:** in a controller's box, the pin button stores the selected
+objects as that controller's targets ("acts on: Cube"); from then on it acts
+on them whatever is selected (e.g. the Arduino keys a character while you
+select something else). ✕ next to it clears them: it follows the selection
+again. The pins are saved with the .blend.
+
 Two Blenders can be connected at once: per controller, the one focused last
 owns it; the other shows "Standby" in that box and does nothing with it until
 its window is clicked.
