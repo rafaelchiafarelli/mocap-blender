@@ -15,7 +15,7 @@ from pathlib import Path
 import bpy
 from mathutils import Matrix, Vector
 
-from . import add_config, add_menu, adjust, grab, grid_sizes, knob_select, menu_window, props_menu, snap, targets, tour
+from . import add_config, add_menu, adjust, grab, grid_sizes, knob_select, menu_window, props_menu, snap, surface_windows, targets, tour
 
 grab.END_TOOLS_HOOKS.append(adjust.end)
 from .engine import Engine, Mapping
@@ -122,6 +122,9 @@ STATES = {
     "playing": lambda: bool(bpy.context.screen and bpy.context.screen.is_animation_playing),
     "local_view": lambda: bool(_view3d() and _view3d()[1].spaces.active.local_view),
     "key_interpolation": lambda: _key_interpolation(), "key_easing": lambda: _key_easing(),
+    # floating windows and overlay (multi-device tasks 10, 13)
+    "frame": lambda: bpy.context.scene.frame_current if bpy.context.scene else 0,
+    "grid": lambda: grid_sizes.label(grid_size()),
 }
 
 
@@ -1135,6 +1138,56 @@ class Session:
             self.midi_out.close()
 
 
+# --- Labels for the overlay and the device windows (multi-device tasks 10, 13) ----
+
+ACTION_LABELS = {
+    "tool_toggle": lambda a: a.get("mode", "").capitalize(), "move_start": lambda a: f"Move {a.get('axis', '').lower()}",
+    "grab_start": lambda a: f"{a.get('mode', '').capitalize()} {a.get('axis', '').lower()}",
+    "grab_axis": lambda a: f"Axis {a.get('axis', '').lower()}", "grab_push": lambda a: "Push",
+    "grab_save": "Record", "tool_out": "Leave", "grab_confirm": "Confirm", "sync_cycle": "View move",
+    "cage_step": "Cage point", "rotate_snap_on": "90° mode", "rotate_snap_off": "90° off",
+    "rotate_tip": "Tip 90°", "delete_arm": "Delete (2×)", "delete_confirm": "Delete!", "delete_selected": "Delete",
+    "extrude_start": "Extrude", "adjust_start": lambda a: a.get("op", "").split(".")[-1].replace("_", " ").capitalize(),
+    "adjust_change": "Adjust", "adjust_end": "Done", "loopcut_start": "Loop Cut",
+    "select_mode_cycle": "Select mode", "add_menu_toggle": "Add menu", "add_menu_step": "Browse",
+    "add_menu_back": "Back", "add_menu_cancel": "Close menu", "add_menu_close": "Close menu",
+    "add_out_down": "Back / close", "add_out_up": "Back / close",
+    "props_toggle": "Properties", "props_step": "Browse / value", "props_cancel": "Back",
+    "props_close": "Close menu", "props_out_down": "Back / close", "props_out_up": "Back / close",
+    "cursor_grab_start": lambda a: f"Cursor {a.get('axis', '').lower()}", "cursor_save": "Record cursor",
+    "cursor_out": "Leave cursor", "cursor_cup": "Cursor to active", "cursor_pick_step": "Vertex",
+    "cursor_to_mouse": "Cursor to mouse", "snap_cycle": "Snap", "grid_set": "Grid",
+    "select_by_knob": "Select object", "camera_move": "Camera", "view_move": "Pan view",
+    "view_projection": lambda a: a.get("type", "").capitalize(), "orbit_selection_toggle": "Orbit selection",
+    "shading_step": "Shading", "interpolation_step": "Interpolation", "easing_cycle": "Easing",
+    "undo": "Undo", "redo": "Redo",
+}
+
+
+def binding_label(b):
+    """A binding's text when it has no `label`: the action's, or the operator's own name."""
+    args = b.get("args", {})
+    if "action" in b:
+        lab = ACTION_LABELS.get(b["action"])
+        if callable(lab):
+            return lab(args) or b["action"]
+        return lab or b["action"].replace("_", " ").capitalize()
+    name = b["operator"]
+    if name == "object.mode_set":
+        return f"{args.get('mode', '').replace('_', ' ').capitalize()} Mode"
+    if name == "object.transform_apply":
+        return "Apply " + "/".join(k.capitalize() for k in ("location", "rotation", "scale") if args.get(k))
+    try:
+        module, op = name.split(".", 1)
+        text = getattr(getattr(bpy.ops, module), op).get_rna_type().name
+    except Exception:
+        text = name.split(".")[-1].replace("_", " ").capitalize()
+    for key in ("mode", "type", "delta"):
+        if key in args and not isinstance(args[key], bool):
+            text += f" {args[key]}".replace("_", " ").title() if isinstance(args[key], str) else f" {args[key]:+g}"
+    return text
+
+
 # Several control surfaces at once (multi-device task 2): one Session per
 # connected mapping, keyed by the mapping's file name; one timer ticks them all.
 MAPPINGS = (HERE / "mappings" / "blender_modes.json", HERE / "mappings" / "arduino_micro.json")
@@ -1280,6 +1333,33 @@ class CONTROLSURFACE_OT_pin(bpy.types.Operator):
         return {"FINISHED"}
 
 
+class CONTROLSURFACE_OT_device_window(bpy.types.Operator):
+    """Open or close this controller's floating window: every control and what it does now (task 13)"""
+    bl_idname = "control_surface.device_window"
+    bl_label = "Window"
+
+    mapping: bpy.props.StringProperty()
+
+    def execute(self, context):
+        try:
+            surface_windows.toggle(self.mapping)
+        except Exception as e:
+            self.report({"ERROR"}, str(e))
+            return {"CANCELLED"}
+        return {"FINISHED"}
+
+
+class CONTROLSURFACE_OT_overlay(bpy.types.Operator):
+    """Show or hide the controllers' status lines in the 3D View (task 10)"""
+    bl_idname = "control_surface.overlay"
+    bl_label = "Overlay"
+
+    def execute(self, context):
+        surface_windows.overlay_on = not surface_windows.overlay_on
+        _redraw()
+        return {"FINISHED"}
+
+
 class CONTROLSURFACE_PT_panel(bpy.types.Panel):
     bl_label = "Control Surface"
     bl_space_type = "VIEW_3D"
@@ -1291,6 +1371,9 @@ class CONTROLSURFACE_PT_panel(bpy.types.Panel):
         row = layout.row(align=True)
         row.operator(CONTROLSURFACE_OT_connect.bl_idname, text="Connect all", icon="PLUGIN").mapping = ""
         row.operator(CONTROLSURFACE_OT_disconnect.bl_idname, text="Disconnect all", icon="CANCEL").mapping = ""
+        layout.operator(CONTROLSURFACE_OT_overlay.bl_idname, depress=surface_windows.overlay_on,
+                        text="Overlay in the 3D View: " + ("on" if surface_windows.overlay_on else "off"),
+                        icon="OVERLAY")
         keys = [p.stem for p in MAPPINGS] + [k for k in _sessions if k not in {p.stem for p in MAPPINGS}]
         for key in keys:
             s = _sessions.get(key)
@@ -1303,6 +1386,8 @@ class CONTROLSURFACE_PT_panel(bpy.types.Panel):
                 head.operator(CONTROLSURFACE_OT_connect.bl_idname, text="Connect", icon="PLUGIN").mapping = key
                 col.label(text=_status.get(key, "Disconnected"))
                 continue
+            head.operator(CONTROLSURFACE_OT_device_window.bl_idname, text="", icon="WINDOW",
+                          depress=surface_windows.is_open(key)).mapping = key
             head.operator(CONTROLSURFACE_OT_disconnect.bl_idname, text="", icon="CANCEL").mapping = key
             col.label(text=s.status)
             if not s.engine.active:
@@ -1337,16 +1422,18 @@ class CONTROLSURFACE_PT_panel(bpy.types.Panel):
                 col.label(text=s.engine.last_error, icon="ERROR")
 
 
-CLASSES = grab.CLASSES + menu_window.CLASSES + (CONTROLSURFACE_OT_cursor_to_mouse, CONTROLSURFACE_OT_debug, CONTROLSURFACE_OT_connect, CONTROLSURFACE_OT_disconnect, CONTROLSURFACE_OT_pin, CONTROLSURFACE_PT_panel)
+CLASSES = grab.CLASSES + menu_window.CLASSES + (CONTROLSURFACE_OT_cursor_to_mouse, CONTROLSURFACE_OT_debug, CONTROLSURFACE_OT_connect, CONTROLSURFACE_OT_disconnect, CONTROLSURFACE_OT_pin, CONTROLSURFACE_OT_device_window, CONTROLSURFACE_OT_overlay, CONTROLSURFACE_PT_panel)
 
 
 def register():
     targets.register()
     for c in CLASSES:
         bpy.utils.register_class(c)
+    surface_windows.register()
 
 
 def unregister():
+    surface_windows.unregister()
     disconnect()
     grab.end_tools()
     add_menu.close()

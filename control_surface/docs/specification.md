@@ -41,7 +41,7 @@ platforms other than Windows (`blender_manifest.toml` declares
   installed with `blender --command extension build / install-file`.
 - **MIDI**: WinMM (`winmm.dll` through `ctypes`, nothing to install). With
   Windows MIDI Services (the new Windows 11 stack) a port is multi-client, so
-  two Blenders can open the controller at once (§9.8).
+  two Blenders can open the controller at once (§9.9).
 - **Windows API**: `user32.dll` through `ctypes` to size, place and focus the
   4-Mix window and to read the mouse buttons (`oswindow.py`).
 - **Python**: Blender's bundled Python, with `numpy` (bundled) for snapping.
@@ -88,7 +88,7 @@ mapping behaviour runs in pytest with fakes.
   The design: hand-held devices on pinned targets, only the 4-Mix on the
   selection (`initiatives/control-surface/epics/multi-device/design-2026-11-28.md` §4).
 - **The tick.** Every `TICK_S` = 20 ms, each `Session.tick()`:
-  1. `engine.set_active(owner_is_me())` (§9.8; one owner file per device);
+  1. `engine.set_active(owner_is_me())` (§9.9; one owner file per device);
   2. drains up to `MAX_MESSAGES_PER_TICK` = 256 messages through
      `engine.handle()` (§6);
   3. `adjust.flush()` (one re-run of an inset/bevel/loop cut being adjusted);
@@ -116,8 +116,9 @@ mapping behaviour runs in pytest with fakes.
 | `light` | `led` | output only (PEAK LEDs) |
 | `meter` | `cc` | output only (level bars, used by the intro) |
 
-Plus `port_name_contains` (to find the port), `layers` (§6) and `notes`
-(hardware findings). The 4-Mix profile has 170 controls. Control ids follow
+Plus `port_name_contains` (to find the port), `layers` (§6), `notes`
+(hardware findings) and `layout` (multi-device task 13: `sections` of
+`cells` of control ids, `{layer}` templates, for the floating window). The 4-Mix profile has 170 controls. Control ids follow
 the manual (`CUE A`, `S1 VOL`, `NAVIGATION`) and, on the decks,
 `<name> <side>/<deck>` plus `+SHIFT` (`IN L/A`, `PLATTER R/B`,
 `CUP L/C+SHIFT`). The Arduino Micro profile (`devices/arduino_micro.json`,
@@ -147,6 +148,10 @@ multi-device task 1) has 11: `BTN 1`–`BTN 5`, `ENC 1`–`ENC 3` and
 - `scales`: `{name: {control, min, max, default}}`: a fader sets a size
   (`step`: S1 VOL, 0.01–0.10 m, 0.01 until it moves).
 - `toggles`: `{name: {control, values}}`: a button steps through values.
+- `label` (a binding's text), `show` (`{control: state}`) and `status`
+  (`[[text, state], …]`), read only by the floating windows and the overlay
+  (multi-device tasks 10, 13, `surface_view.py`); `show`/`status` states are
+  validated.
 - `long_press`: `{control: ms}` (multi-device task 1): that button also gives
   the events `tap` (released before `ms`) and `hold` (still held at `ms`,
   fired once by `update()`); validated: a `tap`/`hold` binding needs its
@@ -431,7 +436,27 @@ loses pulses on fast spins (multi-device task 14). BTN 4 and BTN 5 were
 chosen in this task (Rafael 2026-11-29: "tomando as decisões necessárias")
 to go with ENC 1's timeline.
 
-### 9.8 Two Blenders on one controller
+### 9.8 Overlay and device windows (multi-device tasks 10, 13)
+
+`surface_windows.py` + `surface_view.py`, generated from the profiles and
+mappings, nothing drawn by hand per device:
+
+- **Overlay** (on by default; panel: "Overlay in the 3D View"): bottom right
+  of every 3D View, one line per connected device — its `status` items, the
+  scales, what it acts on (pins), standby. The VAVE6412 has no display, so
+  its channels will go here too (task 9).
+- **Device window** (the window button of a device's box): a floating
+  Blender window (a Text Editor without text, drawn with `gpu`/`blf`), laid
+  out by the profile's `layout`; a header with the device and its status;
+  per control its name, what it does now (the first binding whose `when`
+  matches, so it follows modes, menus and tools), the SHIFT twin's label,
+  the shown value, and its light: on / blinking (the LED look, or a true
+  `show` state on a device without LEDs) / off / free (no binding). Deck
+  sections follow the deck switches. Sized from the layout, on top of other
+  programs, its position kept per device; redrawn every 0.1 s; closed when
+  its device disconnects.
+
+### 9.9 Two Blenders on one controller
 
 With Windows MIDI Services both can open the ports. The owner is the Blender
 focused last: each writes its pid to `%TEMP%\control_surface_owner.txt` (the

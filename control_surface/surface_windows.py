@@ -1,0 +1,371 @@
+"""What the control surfaces show inside Blender (multi-device tasks 10 and 13).
+
+- **Overlay** (task 10): a few lines of text in every 3D View, bottom right, one per
+  connected device: its status (`surface_view.View.status`) and what it acts on
+  (pinned targets, task 6). On by default; the panel turns it off.
+- **Device window** (task 13): one floating Blender window per device, laid out like
+  the device (the profile's `layout`), showing what every control does now and its
+  light (LED look, or the state it shows), drawn with `gpu`/`blf` over an empty Text
+  Editor (its main region is plain and as large as the window; a sidebar, like the
+  4-Mix window's, cannot be sized from Python). Sized from the layout, kept on top
+  of other programs, position remembered per device in Blender's config folder.
+
+Everything here is generated from `devices/*.json` + `mappings/*.json`; nothing is
+drawn by hand per device.
+"""
+
+import json
+import os
+import time
+
+import blf
+import bpy
+import gpu
+from gpu_extras.batch import batch_for_shader
+
+from . import oswindow
+from .surface_view import FREE, View
+
+SCREEN_PREFIX = "Control surface: "   # + the session key (mapping file stem)
+REDRAW_S = 0.1                        # the windows follow Blender's state this often
+BLINK_MS = 400                        # one blink period in the windows
+CELL_W, LINE_H, PAD = 150, 15, 6      # px at ui_scale 1
+TITLE_H, HEADER_H = 20, 22
+COLORS = {  # from the claude.ai mockups (multi-device/mockups)
+    "bg": (0.114, 0.114, 0.114, 1.0), "header": (0.169, 0.169, 0.169, 1.0),
+    "on": (0.91, 0.588, 0.235, 1.0), "on_text": (0.114, 0.114, 0.114, 1.0),
+    "blink": (0.18, 0.165, 0.141, 1.0), "blink_border": (0.91, 0.588, 0.235, 1.0),
+    "off": (0.2, 0.2, 0.2, 1.0), "off_text": (0.84, 0.84, 0.84, 1.0),
+    "free": (0.15, 0.15, 0.15, 1.0), "free_text": (0.42, 0.42, 0.42, 1.0),
+    "shift": (0.94, 0.76, 0.48, 1.0), "dim": (0.6, 0.6, 0.6, 1.0), "title": (0.9, 0.9, 0.9, 1.0),
+}
+
+_overlay_handle = None
+_window_handle = None
+overlay_on = True
+_hwnds = {}       # session key -> OS window handle
+_settled = set()  # session keys whose window was sized and placed
+
+
+def _sessions():
+    from . import blender_glue
+    return blender_glue._sessions
+
+
+def _view(session):
+    from . import blender_glue
+    return View(session.engine, blender_glue.binding_label)
+
+
+def _scale():
+    return bpy.context.preferences.system.ui_scale
+
+
+# --- Overlay (task 10) --------------------------------------------------------
+
+def overlay_lines():
+    """One line per connected device: name, status, what it acts on."""
+    from . import targets
+    lines = []
+    for s in list(_sessions().values()):
+        cache = {}
+        try:
+            parts = [f"{t} {v}" for t, v in _view(s).status(cache)]
+        except Exception as e:  # a state that cannot be read now
+            parts = [f"({e})"]
+        pins = targets.pinned(s.engine.mapping.device)
+        if pins:
+            parts.append("acts on " + ", ".join(o.name for o in pins))
+        if not s.engine.active:
+            parts.append("standby")
+        lines.append(f"{s.device}: " + " · ".join(parts))
+    return lines
+
+
+def _draw_overlay():
+    if not overlay_on or not _sessions():
+        return
+    region = bpy.context.region
+    font = 0
+    k = _scale()
+    blf.size(font, 11 * k)
+    lines = overlay_lines()
+    y = 14 * k
+    for line in reversed(lines):
+        w, _ = blf.dimensions(font, line)
+        x = region.width - w - 20 * k
+        blf.color(font, 0, 0, 0, 0.7)
+        blf.position(font, x + 1, y - 1, 0)
+        blf.draw(font, line)
+        blf.color(font, 0.95, 0.75, 0.45, 1.0)
+        blf.position(font, x, y, 0)
+        blf.draw(font, line)
+        y += 15 * k
+
+
+# --- Device windows (task 13) -----------------------------------------------------
+
+def window_of(key):
+    wm = bpy.context.window_manager
+    return next((w for w in (wm.windows if wm else ()) if w.screen.name == SCREEN_PREFIX + key), None)
+
+
+def is_open(key):
+    return window_of(key) is not None
+
+
+def layout_size(sections, k=1.0):
+    """Client size (w, h) in px of a device window for these sections."""
+    cols = max([s["cols"] for s in sections] + [1])
+    w = PAD + cols * (CELL_W + PAD)
+    h = HEADER_H + PAD
+    for sec in sections:
+        rows = (len(sec["cells"]) + sec["cols"] - 1) // sec["cols"]
+        cell_h = max([_cell_h(c) for c in sec["cells"]] + [LINE_H])
+        h += TITLE_H + rows * (cell_h + PAD)
+    return int(w * k), int((h + PAD) * k)
+
+
+def _cell_h(cell):
+    n = 1 + len(cell["lines"]) + sum(1 for l in cell["lines"] if l[2]) + (1 if cell["value"] else 0)
+    return n * LINE_H + PAD
+
+
+def toggle(key):
+    win = window_of(key)
+    if win is not None:
+        close(key)
+    else:
+        open_window(key)
+
+
+def open_window(key):
+    wm = bpy.context.window_manager
+    main = wm.windows[0]
+    area = next((a for a in main.screen.areas if a.type == "VIEW_3D"), main.screen.areas[0])
+    region = next(r for r in area.regions if r.type == "WINDOW")
+    before = oswindow.process_windows()
+    with bpy.context.temp_override(window=main, area=area, region=region):
+        bpy.ops.screen.area_dupli("INVOKE_DEFAULT")
+    new = wm.windows[-1]
+    new.screen.name = SCREEN_PREFIX + key
+    target = new.screen.areas[0]
+    target.type = "TEXT_EDITOR"
+    space = target.spaces.active
+    space.text = None
+    for name in ("show_region_header", "show_region_footer", "show_region_ui"):
+        if hasattr(space, name):
+            setattr(space, name, False)
+    fresh = oswindow.process_windows() - before
+    _hwnds[key] = next(iter(fresh)) if len(fresh) == 1 else None
+    _settled.discard(key)
+    _ensure_timer()
+
+
+def close(key):
+    win = window_of(key)
+    _save_position(key)
+    if win is not None:
+        try:
+            with bpy.context.temp_override(window=win):
+                bpy.ops.wm.window_close()
+        except RuntimeError as e:
+            print(f"control_surface: closing the {key} window: {e}")
+    _hwnds.pop(key, None)
+    _settled.discard(key)
+
+
+def close_all():
+    for key in list(_hwnds) + [w.screen.name[len(SCREEN_PREFIX):] for w in bpy.context.window_manager.windows
+                               if w.screen.name.startswith(SCREEN_PREFIX)]:
+        if is_open(key):
+            close(key)
+
+
+def _config_file():
+    return os.path.join(bpy.utils.user_resource("CONFIG"), "control_surface_device_windows.json")
+
+
+def _positions():
+    try:
+        with open(_config_file(), encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def _save_position(key):
+    r = oswindow.rect(_hwnds.get(key))
+    if not r:
+        return
+    p = _positions()
+    p[key] = [r[0], r[1]]
+    try:
+        with open(_config_file(), "w", encoding="utf-8") as f:
+            json.dump(p, f)
+    except OSError:
+        pass
+
+
+def _ensure_timer():
+    if not bpy.app.timers.is_registered(_tick):
+        bpy.app.timers.register(_tick, first_interval=REDRAW_S)
+
+
+def _tick():
+    """Size/place new windows, close the ones whose device left, redraw the rest."""
+    sessions = _sessions()
+    wm = bpy.context.window_manager
+    open_keys = [w.screen.name[len(SCREEN_PREFIX):] for w in (wm.windows if wm else ())
+                 if w.screen.name.startswith(SCREEN_PREFIX)]
+    for key in open_keys:
+        if key not in sessions:
+            close(key)
+            continue
+        win = window_of(key)
+        if key not in _settled:
+            _settle(key, sessions[key])
+        for area in win.screen.areas:
+            area.tag_redraw()
+    return REDRAW_S if open_keys else None
+
+
+def _settle(key, session):
+    hwnd = _hwnds.get(key)
+    try:
+        w, h = layout_size(_view(session).sections({}), _scale())
+    except Exception as e:
+        print(f"control_surface: {key} window size: {e}")
+        w, h = 600, 300
+    pos = _positions().get(key)
+    if pos is None:
+        main = oswindow.rect(next(iter(oswindow.process_windows() - set(_hwnds.values())), None))
+        pos = [main[0] + 80, main[1] + 120] if main else [120, 120]
+    oswindow.place(hwnd, int(pos[0]), int(pos[1]), w, h)
+    _settled.add(key)
+
+
+def _rect(shader, x, y, w, h, color):
+    batch = batch_for_shader(shader, "TRIS", {"pos": [(x, y), (x + w, y), (x + w, y + h), (x, y + h)]},
+                             indices=[(0, 1, 2), (0, 2, 3)])
+    shader.uniform_float("color", color)
+    batch.draw(shader)
+
+
+def _text(font, x, y, s, color, size):
+    blf.size(font, size)
+    blf.color(font, *color)
+    blf.position(font, x, y, 0)
+    blf.draw(font, s)
+
+
+def _fit(font, s, width):
+    """Cut a label to the cell's width."""
+    if blf.dimensions(font, s)[0] <= width:
+        return s
+    while s and blf.dimensions(font, s + "…")[0] > width:
+        s = s[:-1]
+    return s + "…"
+
+
+def _draw_window():
+    screen = bpy.context.screen
+    if screen is None or not screen.name.startswith(SCREEN_PREFIX):
+        return
+    key = screen.name[len(SCREEN_PREFIX):]
+    session = _sessions().get(key)
+    region = bpy.context.region
+    k = _scale()
+    shader = gpu.shader.from_builtin("UNIFORM_COLOR")
+    gpu.state.blend_set("ALPHA")
+    _rect(shader, 0, 0, region.width, region.height, COLORS["bg"])
+    font = 0
+    top = region.height
+    if session is None:
+        _text(font, 10 * k, top - 20 * k, f"{key}: not connected", COLORS["dim"], 12 * k)
+        gpu.state.blend_set("NONE")
+        return
+    view = _view(session)
+    cache = {}
+    try:
+        sections = view.sections(cache)
+        status = view.status(cache)
+    except Exception as e:
+        _text(font, 10 * k, top - 20 * k, f"{session.device}: {e}", COLORS["dim"], 12 * k)
+        gpu.state.blend_set("NONE")
+        return
+    blink_on = (int(time.monotonic() * 1000) // (BLINK_MS // 2)) % 2 == 0
+    # header: the device and its status
+    _rect(shader, 0, top - HEADER_H * k, region.width, HEADER_H * k, COLORS["header"])
+    head = f"{session.device}   " + "   ".join(f"{t}: {v}" for t, v in status)
+    from . import targets
+    pins = targets.pinned(session.engine.mapping.device)
+    if pins:
+        head += "   acts on: " + ", ".join(o.name for o in pins)
+    if not session.engine.active:
+        head += "   (standby)"
+    _text(font, PAD * k, top - (HEADER_H - 6) * k, _fit(font, head, region.width - 2 * PAD * k), COLORS["title"], 12 * k)
+    y = top - (HEADER_H + PAD) * k
+    for sec in sections:
+        y -= TITLE_H * k
+        _text(font, PAD * k, y + 5 * k, sec["title"], COLORS["dim"], 11 * k)
+        cell_h = max([_cell_h(c) for c in sec["cells"]] + [LINE_H])
+        for i, cell in enumerate(sec["cells"]):
+            col, row = i % sec["cols"], i // sec["cols"]
+            x = (PAD + col * (CELL_W + PAD)) * k
+            cy = y - (row + 1) * (cell_h + PAD) * k + PAD * k
+            _draw_cell(shader, font, cell, x, cy, CELL_W * k, cell_h * k, k, blink_on)
+        rows = (len(sec["cells"]) + sec["cols"] - 1) // sec["cols"]
+        y -= rows * (cell_h + PAD) * k
+    gpu.state.blend_set("NONE")
+
+
+def _draw_cell(shader, font, cell, x, y, w, h, k, blink_on):
+    look = cell["look"]
+    if look == "blink":
+        look = "on" if blink_on else "blink"
+    if look == "blink":
+        _rect(shader, x, y, w, h, COLORS["blink_border"])
+        _rect(shader, x + 2 * k, y + 2 * k, w - 4 * k, h - 4 * k, COLORS["blink"])
+        text = COLORS["shift"]
+    else:
+        _rect(shader, x, y, w, h, COLORS.get(look, COLORS["off"]))
+        text = COLORS["on_text"] if look == "on" else COLORS["free_text"] if look == FREE else COLORS["off_text"]
+    ty = y + h - (LINE_H - 2) * k
+    _text(font, x + 5 * k, ty, cell["name"], text, 10 * k)
+    for cid, label, shift in cell["lines"]:
+        ty -= LINE_H * k
+        shown = "free" if label == FREE else (label or "—")
+        _text(font, x + 5 * k, ty, _fit(font, shown, w - 10 * k), text, 11 * k)
+        if shift:
+            ty -= LINE_H * k
+            _text(font, x + 5 * k, ty, _fit(font, "⇧ " + shift, w - 10 * k), COLORS["shift"] if look != "on" else text, 11 * k)
+    if cell["value"]:
+        ty -= LINE_H * k
+        _text(font, x + 5 * k, ty, _fit(font, cell["value"], w - 10 * k), text if look == "on" else COLORS["shift"], 11 * k)
+
+
+# --- register ---------------------------------------------------------------------
+
+def register():
+    global _overlay_handle, _window_handle
+    if _overlay_handle is None:
+        _overlay_handle = bpy.types.SpaceView3D.draw_handler_add(_draw_overlay, (), "WINDOW", "POST_PIXEL")
+    if _window_handle is None:
+        _window_handle = bpy.types.SpaceTextEditor.draw_handler_add(_draw_window, (), "WINDOW", "POST_PIXEL")
+
+
+def unregister():
+    global _overlay_handle, _window_handle
+    try:
+        close_all()
+    except Exception as e:
+        print(f"control_surface: closing the device windows: {e}")
+    if _overlay_handle is not None:
+        bpy.types.SpaceView3D.draw_handler_remove(_overlay_handle, "WINDOW")
+        _overlay_handle = None
+    if _window_handle is not None:
+        bpy.types.SpaceTextEditor.draw_handler_remove(_window_handle, "WINDOW")
+        _window_handle = None
+    if bpy.app.timers.is_registered(_tick):
+        bpy.app.timers.unregister(_tick)

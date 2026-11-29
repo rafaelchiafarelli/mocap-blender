@@ -10,7 +10,8 @@
    "operator": "screen.frame_offset",
    "args": {
     "delta": 1
-   }
+   },
+   "label": "Timeline"
   },
   {
    "control": "ENC 1",
@@ -18,12 +19,14 @@
    "operator": "screen.frame_offset",
    "args": {
     "delta": -1
-   }
+   },
+   "label": "Timeline"
   },
   {
    "control": "ENC 1 push",
    "event": "press",
-   "operator": "screen.animation_play"
+   "operator": "screen.animation_play",
+   "label": "Play / Pause"
   },
   {
    "control": "ENC 2",
@@ -31,7 +34,8 @@
    "action": "shading_step",
    "args": {
     "delta": 1
-   }
+   },
+   "label": "Shading"
   },
   {
    "control": "ENC 2",
@@ -39,12 +43,14 @@
    "action": "shading_step",
    "args": {
     "delta": -1
-   }
+   },
+   "label": "Shading"
   },
   {
    "control": "ENC 2 push",
    "event": "press",
-   "operator": "view3d.toggle_xray"
+   "operator": "view3d.toggle_xray",
+   "label": "X-Ray"
   },
   {
    "control": "ENC 3",
@@ -52,7 +58,8 @@
    "action": "interpolation_step",
    "args": {
     "delta": 1
-   }
+   },
+   "label": "Interpolation"
   },
   {
    "control": "ENC 3",
@@ -60,32 +67,38 @@
    "action": "interpolation_step",
    "args": {
     "delta": -1
-   }
+   },
+   "label": "Interpolation"
   },
   {
    "control": "ENC 3 push",
    "event": "press",
-   "action": "easing_cycle"
+   "action": "easing_cycle",
+   "label": "Easing"
   },
   {
    "control": "BTN 1",
    "event": "press",
-   "operator": "anim.keyframe_insert"
+   "operator": "anim.keyframe_insert",
+   "label": "Keyframe"
   },
   {
    "control": "BTN 2",
    "event": "tap",
-   "action": "undo"
+   "action": "undo",
+   "label": "Undo"
   },
   {
    "control": "BTN 2",
    "event": "hold",
-   "action": "redo"
+   "action": "redo",
+   "label": "Redo"
   },
   {
    "control": "BTN 3",
    "event": "press",
-   "operator": "view3d.localview"
+   "operator": "view3d.localview",
+   "label": "Local View"
   },
   {
    "control": "BTN 4",
@@ -93,7 +106,8 @@
    "operator": "screen.keyframe_jump",
    "args": {
     "next": false
-   }
+   },
+   "label": "Previous key"
   },
   {
    "control": "BTN 5",
@@ -101,8 +115,36 @@
    "operator": "screen.keyframe_jump",
    "args": {
     "next": true
-   }
+   },
+   "label": "Next key"
   }
  ],
- "indicators": []
+ "indicators": [],
+ "show": {
+  "ENC 1": "frame",
+  "ENC 1 push": "playing",
+  "ENC 2": "shading",
+  "ENC 2 push": "xray",
+  "ENC 3": "key_interpolation",
+  "ENC 3 push": "key_easing",
+  "BTN 3": "local_view"
+ },
+ "status": [
+  [
+   "frame",
+   "frame"
+  ],
+  [
+   "playing",
+   "playing"
+  ],
+  [
+   "shading",
+   "shading"
+  ],
+  [
+   "keys",
+   "key_interpolation"
+  ]
+ ]
 }

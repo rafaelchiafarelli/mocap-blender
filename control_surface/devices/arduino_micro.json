@@ -156,5 +156,72 @@
  },
  "unverified": [
   "The physical order of the encoders (ENC 1-3 numbered as Rafael turned them, 2026-11-29)."
- ]
+ ],
+ "layout": {
+  "sections": [
+   {
+    "title": "Encoders: turn / push",
+    "cols": 3,
+    "cells": [
+     {
+      "name": "ENC 1",
+      "controls": [
+       "ENC 1",
+       "ENC 1 push"
+      ]
+     },
+     {
+      "name": "ENC 2",
+      "controls": [
+       "ENC 2",
+       "ENC 2 push"
+      ]
+     },
+     {
+      "name": "ENC 3",
+      "controls": [
+       "ENC 3",
+       "ENC 3 push"
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Buttons (left to right)",
+    "cols": 5,
+    "cells": [
+     {
+      "name": "BTN 1",
+      "controls": [
+       "BTN 1"
+      ]
+     },
+     {
+      "name": "BTN 2",
+      "controls": [
+       "BTN 2"
+      ]
+     },
+     {
+      "name": "BTN 3",
+      "controls": [
+       "BTN 3"
+      ]
+     },
+     {
+      "name": "BTN 4",
+      "controls": [
+       "BTN 4"
+      ]
+     },
+     {
+      "name": "BTN 5",
+      "controls": [
+       "BTN 5"
+      ]
+     }
+    ]
+   }
+  ]
+ }
 }

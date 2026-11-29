@@ -36,7 +36,7 @@
       (proposed, confirm with Rafael). Later, not here: easing strength
       (Bézier handle size).
     - `engine.py`: a press held for a time (Button 2's Redo at 0.5 s) — the
-      engine has hold *layers* (`engine.py:193`) but no timed long press;
+      engine has hold *layers* (`engine.py:200`) but no timed long press;
       if this grows past a small binding option, split it into its own task.
     - `README.md`, `CLAUDE.md`, `docs/specification.md` (a second device),
       `acoes-4mix.md` (an Arduino Micro table), version bump.

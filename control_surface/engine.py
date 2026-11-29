@@ -63,6 +63,7 @@ class MappingError(ValueError):
 class Mapping:
     def __init__(self, data):
         self.device = data["device"]
+        self.data = data  # the whole file: surface_view reads `show`, `status`, `label`
         self.bindings = list(data.get("bindings", []))
         self.indicators = list(data.get("indicators", []))
         self.scales = dict(data.get("scales", {}))
@@ -133,6 +134,12 @@ class Mapping:
                                    or not all(isinstance(x, int) and x > 0 for x in fb)):
                 raise MappingError(f"binding {b['control']!r}: flash_blink needs flash_ms and [on_ms, off_ms] > 0")
             check_when(b, f"binding {b['control']!r}")
+        for cid, state in self.data.get("show", {}).items():  # surface_view (task 13)
+            if cid not in profile.controls or state not in known:
+                raise MappingError(f"show {cid!r}: unknown control or state {state!r}")
+        for item in self.data.get("status", []):
+            if not (isinstance(item, list) and len(item) == 2 and item[1] in known):
+                raise MappingError(f"status {item!r}: needs [text, known state]")
         for ind in self.indicators:
             cid = ind.get("control")
             if cid not in profile.controls:
@@ -459,6 +466,22 @@ class Engine:
         """True while the LED of `cid` is lit by a binding's `flash_ms` (task 51)."""
         addr = self.profile.led(cid)
         return addr is not None and addr in self._flash and self._clock() < self._flash[addr][0]
+
+    def look(self, cid, cache=None):
+        """The look a control's LED should have now (a flash, else the first matching
+        indicator): None, ("on",) or ("blink", on_ms, off_ms); None without an LED.
+        For the floating windows (multi-device task 13), not for driving the LEDs."""
+        addr = self.profile.led(cid)
+        if addr is None:
+            return None
+        if addr in self._flash and self._clock() < self._flash[addr][0]:
+            return self._flash[addr][1]
+        for ind in self.mapping.indicators:
+            if self.profile.led(ind["control"]) != addr:
+                continue
+            if self._when_ok(ind, cache) and self.state(ind["state"], cache) == ind["equals"]:
+                return _look(ind)
+        return None
 
     def update(self):
         """Read the states and drive the LEDs; call this often (e.g. every 20 ms)."""

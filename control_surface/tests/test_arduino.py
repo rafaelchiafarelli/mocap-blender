@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PROFILE = Profile.load(ROOT / "devices" / "arduino_micro.json")
 MAPPING = ROOT / "mappings" / "arduino_micro.json"
 ACTIONS = {"shading_step", "interpolation_step", "easing_cycle", "undo", "redo"}
+STATES = {"frame", "playing", "shading", "xray", "key_interpolation", "key_easing", "local_view"}
 
 
 class Fake:
@@ -28,7 +29,7 @@ class Fake:
 def engine(mapping=None):
     fb = Fake()
     m = mapping or Mapping.load(MAPPING)
-    m.validate(PROFILE, set(), ACTIONS)
+    m.validate(PROFILE, STATES, ACTIONS)
     e = Engine(PROFILE, m, lambda *x: None, fb.run, lambda n: None, lambda: fb.now, fb.act)
     return e, fb
 
@@ -70,7 +71,7 @@ def test_bad_filters_are_refused():
 
 
 def test_bundled_mapping_is_valid():
-    Mapping.load(MAPPING).validate(PROFILE, set(), ACTIONS)
+    Mapping.load(MAPPING).validate(PROFILE, STATES, ACTIONS)
 
 
 def test_tap_and_hold_need_long_press():

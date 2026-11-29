@@ -1837,5 +1837,27 @@
    "on_ms": 200,
    "off_ms": 200
   }
+ ],
+ "status": [
+  [
+   "mode",
+   "object_mode"
+  ],
+  [
+   "left",
+   "deck_left"
+  ],
+  [
+   "right",
+   "deck_right"
+  ],
+  [
+   "snap",
+   "snap_mode"
+  ],
+  [
+   "grid",
+   "grid"
+  ]
  ]
 }

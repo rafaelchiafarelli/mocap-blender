@@ -142,6 +142,21 @@ blender_glue._timer()
 assert bpy.context.scene.frame_current == f1, bpy.context.scene.frame_current
 bpy.ops.object.mode_set(mode="OBJECT")
 
+# What the overlay and the device windows show (multi-device tasks 10, 13), headless.
+from control_surface import surface_view, surface_windows  # noqa: E402
+
+fin4, fout4 = FakeIn(), FakeOut()
+s4 = blender_glue.connect(mapping_path=blender_glue.DEFAULT_MAPPING, midi_in=fin4, midi_out=fout4, intro=False)
+for sess in (s, s4):
+    secs = surface_view.View(sess.engine, blender_glue.binding_label).sections({})
+    assert secs and all(c["lines"] for sec in secs for c in sec["cells"]), sess.key
+    assert surface_windows.layout_size(secs)[0] > 300
+lines = surface_windows.overlay_lines()
+assert len(lines) == 2 and lines[0].startswith("Arduino Micro: frame") and "DJ-Tech 4-Mix: mode Object" in lines[1], lines
+assert blender_glue.binding_label({"operator": "object.mode_set", "args": {"mode": "EDIT"}}) == "Edit Mode"
+assert blender_glue.binding_label({"operator": "view3d.view_all"}) == "Frame All"
+blender_glue.disconnect(s4.key)
+
 # Pinned targets (multi-device task 6): the Arduino acts on its pinned object, not on the
 # selection; the selection and the active object stay as they are.
 from control_surface import targets  # noqa: E402

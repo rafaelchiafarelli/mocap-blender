@@ -2505,5 +2505,304 @@
    ],
    "note": "in the spreadsheet (knob 'MID IN/OUT'), not in the manual; not decoded"
   }
- ]
+ ],
+ "layout": {
+  "sections": [
+   {
+    "title": "Top row: views and modes",
+    "cols": 8,
+    "cells": [
+     {
+      "name": "S1 PLAY",
+      "controls": [
+       "S1 PLAY"
+      ]
+     },
+     {
+      "name": "S2 PLAY",
+      "controls": [
+       "S2 PLAY"
+      ]
+     },
+     {
+      "name": "S3 PLAY",
+      "controls": [
+       "S3 PLAY"
+      ]
+     },
+     {
+      "name": "S4 PLAY",
+      "controls": [
+       "S4 PLAY"
+      ]
+     },
+     {
+      "name": "S1 VOL",
+      "controls": [
+       "S1 VOL"
+      ]
+     },
+     {
+      "name": "S2 VOL",
+      "controls": [
+       "S2 VOL"
+      ]
+     },
+     {
+      "name": "A",
+      "controls": [
+       "A"
+      ]
+     },
+     {
+      "name": "B",
+      "controls": [
+       "B"
+      ]
+     },
+     {
+      "name": "C",
+      "controls": [
+       "C"
+      ]
+     },
+     {
+      "name": "D",
+      "controls": [
+       "D"
+      ]
+     },
+     {
+      "name": "CUE A",
+      "controls": [
+       "CUE A"
+      ]
+     },
+     {
+      "name": "CUE B",
+      "controls": [
+       "CUE B"
+      ]
+     },
+     {
+      "name": "CUE C",
+      "controls": [
+       "CUE C"
+      ]
+     },
+     {
+      "name": "CUE D",
+      "controls": [
+       "CUE D"
+      ]
+     },
+     {
+      "name": "ENCODER",
+      "controls": [
+       "NAVIGATION",
+       "NAVIGATION push"
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Deck {deck_left} (left)",
+    "cols": 4,
+    "cells": [
+     {
+      "name": "IN",
+      "controls": [
+       "IN L/{deck_left}"
+      ]
+     },
+     {
+      "name": "RE",
+      "controls": [
+       "RE L/{deck_left}"
+      ]
+     },
+     {
+      "name": "OUT",
+      "controls": [
+       "OUT L/{deck_left}"
+      ]
+     },
+     {
+      "name": "SYNC",
+      "controls": [
+       "SYNC L/{deck_left}"
+      ]
+     },
+     {
+      "name": "1",
+      "controls": [
+       "1 L/{deck_left}"
+      ]
+     },
+     {
+      "name": "2",
+      "controls": [
+       "2 L/{deck_left}"
+      ]
+     },
+     {
+      "name": "3",
+      "controls": [
+       "3 L/{deck_left}"
+      ]
+     },
+     {
+      "name": "4",
+      "controls": [
+       "4 L/{deck_left}"
+      ]
+     },
+     {
+      "name": "CUP",
+      "controls": [
+       "CUP L/{deck_left}"
+      ]
+     },
+     {
+      "name": "CUE",
+      "controls": [
+       "CUE L/{deck_left}"
+      ]
+     },
+     {
+      "name": "PLAY/PAUSE",
+      "controls": [
+       "PLAY/PAUSE L/{deck_left}"
+      ]
+     },
+     {
+      "name": "VINYL MODE",
+      "controls": [
+       "VINYL MODE L/{deck_left}"
+      ]
+     },
+     {
+      "name": "PLATTER",
+      "controls": [
+       "PLATTER L/{deck_left}"
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Mixer",
+    "cols": 4,
+    "cells": [
+     {
+      "name": "A FILTER",
+      "controls": [
+       "A FILTER"
+      ]
+     },
+     {
+      "name": "B FILTER",
+      "controls": [
+       "B FILTER"
+      ]
+     },
+     {
+      "name": "C FILTER",
+      "controls": [
+       "C FILTER"
+      ]
+     },
+     {
+      "name": "D FILTER",
+      "controls": [
+       "D FILTER"
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Deck {deck_right} (right)",
+    "cols": 4,
+    "cells": [
+     {
+      "name": "IN",
+      "controls": [
+       "IN R/{deck_right}"
+      ]
+     },
+     {
+      "name": "RE",
+      "controls": [
+       "RE R/{deck_right}"
+      ]
+     },
+     {
+      "name": "OUT",
+      "controls": [
+       "OUT R/{deck_right}"
+      ]
+     },
+     {
+      "name": "SYNC",
+      "controls": [
+       "SYNC R/{deck_right}"
+      ]
+     },
+     {
+      "name": "1",
+      "controls": [
+       "1 R/{deck_right}"
+      ]
+     },
+     {
+      "name": "2",
+      "controls": [
+       "2 R/{deck_right}"
+      ]
+     },
+     {
+      "name": "3",
+      "controls": [
+       "3 R/{deck_right}"
+      ]
+     },
+     {
+      "name": "4",
+      "controls": [
+       "4 R/{deck_right}"
+      ]
+     },
+     {
+      "name": "CUP",
+      "controls": [
+       "CUP R/{deck_right}"
+      ]
+     },
+     {
+      "name": "CUE",
+      "controls": [
+       "CUE R/{deck_right}"
+      ]
+     },
+     {
+      "name": "PLAY/PAUSE",
+      "controls": [
+       "PLAY/PAUSE R/{deck_right}"
+      ]
+     },
+     {
+      "name": "VINYL MODE",
+      "controls": [
+       "VINYL MODE R/{deck_right}"
+      ]
+     },
+     {
+      "name": "PLATTER",
+      "controls": [
+       "PLATTER R/{deck_right}"
+      ]
+     }
+    ]
+   }
+  ]
+ }
 }

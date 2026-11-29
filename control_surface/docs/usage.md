@@ -37,6 +37,13 @@ on them whatever is selected (e.g. the Arduino keys a character while you
 select something else). ✕ next to it clears them: it follows the selection
 again. The pins are saved with the .blend.
 
+**What each controller does now:** the 3D View shows a status line per
+controller at the bottom right (turn it off with "Overlay in the 3D View"
+in the panel). The window button in a controller's box opens a floating
+window laid out like the device, with every control, what it does now and
+its light; it follows modes, menus and deck switches. Move it where you
+like: the position is kept.
+
 Two Blenders can be connected at once: per controller, the one focused last
 owns it; the other shows "Standby" in that box and does nothing with it until
 its window is clicked.

@@ -1,6 +1,9 @@
 ## 11. VAVE6412 layouts, regions and follow selection
 
-- **Status:** planned.
+- **Status:** planned. Not built in the 2026-11-29 spike (Rafael listed 10, 11
+  and 13 as the screens): it is the VAVE's layout engine and needs task 9 and
+  the device; its screen part (layouts shown) goes into the overlay and the
+  window built in tasks 10 and 13.
 - **Depends on:** task 9.
 - **Contract:**
   - In: Rafael (2026-11-28, `../design-2026-11-28.md` §5), decided:
