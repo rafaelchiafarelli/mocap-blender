@@ -1,6 +1,6 @@
 # control_surface — software specification
 
-State: version 0.1.64, 2026-11-29. This page describes what the add-on does
+State: version 0.1.65, 2026-11-29. This page describes what the add-on does
 and how it is built. What each button does today, in one table, is in
 [`../README.md`](../README.md) and, in Portuguese, in
 [`../acoes-4mix.md`](../acoes-4mix.md). The file-by-file as-built notes are in
@@ -424,7 +424,7 @@ Rafael's board (5 buttons and 3 encoders with a push, no LEDs; Rafael
 | BTN 4 | | X-Ray on / off (`view3d.toggle_xray`) |
 | BTN 5 | | shading of the first 3D View: Wireframe → Solid → Material → Rendered → Wireframe (`shading_cycle`) |
 
-Mapping 0.1.64 (Rafael, 2026-11-29, replacing the first one: Play/Pause,
+Mapping 0.1.65 (Rafael, 2026-11-29, replacing the first one: Play/Pause,
 Undo/Redo, Local View and easing left the board). The keys of ENC 2's push:
 the keys selected in an open Graph Editor or Dope Sheet, else
 the keys on the current frame; of the selected objects (in Pose Mode only the
@@ -469,7 +469,7 @@ becoming the owner again it resends every LED.
 
 - A hard crash while a device is connected: `faulthandler` (on at Connect,
   all threads) appends the Python stacks to `%TEMP%\control_surface_fault.log`
-  (0.1.64, crash of 2026-11-29 under investigation).
+  (0.1.65, crash of 2026-11-29 under investigation).
 
 - Operator failures and `{'CANCELLED'}` results do not raise: they go to
   `engine.last_error` and the DJ-Tech panel.

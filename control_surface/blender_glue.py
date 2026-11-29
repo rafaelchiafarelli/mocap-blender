@@ -1341,6 +1341,10 @@ def _timer():
             s.tick()
         except Exception as e:  # keep Blender and the other devices alive; show it in the panel
             s.status = f"Error: {e}"
+    try:
+        surface_windows.refresh()  # the overlay / windows content, built here, not while drawing
+    except Exception as e:
+        print(f"control_surface: overlay: {e}")
     return TICK_S
 
 
@@ -1498,6 +1502,7 @@ class CONTROLSURFACE_OT_overlay(bpy.types.Operator):
 
     def execute(self, context):
         surface_windows.overlay_on = not surface_windows.overlay_on
+        surface_windows.refresh(force=True)
         _redraw()
         return {"FINISHED"}
 

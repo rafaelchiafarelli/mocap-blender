@@ -45,6 +45,14 @@ _overlay_handle = None
 _window_handle = None
 overlay_on = True
 _hwnds = {}       # session key -> OS window handle
+# What the draw handlers show, built by refresh() from the timer (0.1.65). The draw
+# handlers only paint these: reading Blender's state while drawing crashed Blender when
+# the 4-Mix window was being opened (deck A IN, 2026-11-29: overlay on = crash, off = no
+# crash; the crash was in C on the main thread, no Python frame).
+_lines = []        # overlay lines
+_views = {}        # session key -> {"device", "head", "sections"}
+REFRESH_S = 0.15
+_refreshed = 0.0
 _settled = set()  # session keys whose window was sized and placed
 
 
@@ -84,14 +92,58 @@ def overlay_lines():
     return lines
 
 
+def refresh(force=False):
+    """Build the overlay lines and the open windows' contents (call from the timer, never
+    from a draw handler); at most every REFRESH_S."""
+    global _lines, _refreshed
+    now = time.monotonic()
+    if not force and now - _refreshed < REFRESH_S:
+        return
+    _refreshed = now
+    from . import targets
+    _lines = overlay_lines() if overlay_on else []
+    sessions = _sessions()
+    for key in list(_views):
+        if key not in sessions or not is_open(key):
+            del _views[key]
+    for key, session in sessions.items():
+        if not is_open(key):
+            continue
+        view = _view(session)
+        cache = {}
+        try:
+            with targets.acting_on(session.engine.mapping.device):
+                sections = view.sections(cache)
+                status = view.status(cache)
+            head = f"{session.device}   " + "   ".join(f"{t}: {v}" for t, v in status)
+            pins = targets.pinned(session.engine.mapping.device)
+            if pins:
+                head += "   acts on: " + ", ".join(o.name for o in pins)
+            if not session.engine.active:
+                head += "   (standby)"
+            _views[key] = {"device": session.device, "head": head, "sections": sections}
+        except Exception as e:
+            _views[key] = {"device": session.device, "head": f"{session.device}: {e}", "sections": []}
+
+
+def _main_window():
+    wm = bpy.context.window_manager
+    return wm.windows[0] if wm and len(wm.windows) else None
+
+
 def _draw_overlay():
-    if not overlay_on or not _sessions():
+    """Paint the lines refresh() built; only in the main window's 3D Views (not in the
+    4-Mix window while area_dupli builds it from a 3D View, nor in a device window)."""
+    if not overlay_on or not _lines:
+        return
+    win = bpy.context.window
+    if win is None or win != _main_window() or bpy.context.area is None or bpy.context.area.type != "VIEW_3D":
         return
     region = bpy.context.region
     font = 0
     k = _scale()
     blf.size(font, 11 * k)
-    lines = overlay_lines()
+    lines = list(_lines)
     y = 14 * k
     for line in reversed(lines):
         w, _ = blf.dimensions(font, line)
@@ -243,6 +295,7 @@ def _tick():
             continue
         win = window_of(key)
         if key not in _settled:
+            refresh(force=True)
             _settle(key, sessions[key])
         for area in win.screen.areas:
             area.tag_redraw()
@@ -292,7 +345,7 @@ def _draw_window():
     if screen is None or not screen.name.startswith(SCREEN_PREFIX):
         return
     key = screen.name[len(SCREEN_PREFIX):]
-    session = _sessions().get(key)
+    data = _views.get(key)
     region = bpy.context.region
     k = _scale()
     shader = gpu.shader.from_builtin("UNIFORM_COLOR")
@@ -300,32 +353,16 @@ def _draw_window():
     _rect(shader, 0, 0, region.width, region.height, COLORS["bg"])
     font = 0
     top = region.height
-    if session is None:
-        _text(font, 10 * k, top - 20 * k, f"{key}: not connected", COLORS["dim"], 12 * k)
+    if data is None:
+        _text(font, 10 * k, top - 20 * k, f"{key}: …", COLORS["dim"], 12 * k)
         gpu.state.blend_set("NONE")
         return
-    view = _view(session)
-    cache = {}
-    try:
-        from . import targets
-        with targets.acting_on(session.engine.mapping.device):
-            sections = view.sections(cache)
-            status = view.status(cache)
-    except Exception as e:
-        _text(font, 10 * k, top - 20 * k, f"{session.device}: {e}", COLORS["dim"], 12 * k)
-        gpu.state.blend_set("NONE")
-        return
+    sections = data["sections"]
     blink_on = (int(time.monotonic() * 1000) // (BLINK_MS // 2)) % 2 == 0
     # header: the device and its status
     _rect(shader, 0, top - HEADER_H * k, region.width, HEADER_H * k, COLORS["header"])
-    head = f"{session.device}   " + "   ".join(f"{t}: {v}" for t, v in status)
-    from . import targets
-    pins = targets.pinned(session.engine.mapping.device)
-    if pins:
-        head += "   acts on: " + ", ".join(o.name for o in pins)
-    if not session.engine.active:
-        head += "   (standby)"
-    _text(font, PAD * k, top - (HEADER_H - 6) * k, _fit(font, head, region.width - 2 * PAD * k), COLORS["title"], 12 * k)
+    _text(font, PAD * k, top - (HEADER_H - 6) * k, _fit(font, data["head"], region.width - 2 * PAD * k),
+          COLORS["title"], 12 * k)
     y = top - (HEADER_H + PAD) * k
     for row in rows_of(sections):
         x0 = PAD * k

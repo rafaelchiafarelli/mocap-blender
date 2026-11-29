@@ -7,7 +7,7 @@ actions, and LEDs show Blender's state, whoever changed it. Plan:
 
 **Entry points:**
 - In Blender: the **DJ-Tech** tab in the 3D View sidebar (N panel), with
-  Connect / Disconnect (`blender_glue.py:1411`).
+  Connect / Disconnect (`blender_glue.py:1415`).
 - `register()` / `unregister()` in `__init__.py`.
 - Pure Python: `Profile.load` (`profile.py:94`), `Mapping.load`
   (`engine.py:74`), `Engine` (`engine.py:162`).
@@ -350,9 +350,16 @@ Blender state → LED messages to the controller.
   `sections()` (the layout with `{layer}` resolved by `resolve` — a deck
   section follows the deck switch, the first value while UNKNOWN — each cell
   its lines (control, label, `+SHIFT` twin's label), look and value).
-- `surface_windows.py` (multi-device tasks 10, 13) — the **overlay**:
-  `_draw_overlay` (a `SpaceView3D` POST_PIXEL handler) draws
-  `overlay_lines()` bottom right, one per session (status, "acts on" the
+- `surface_windows.py` (multi-device tasks 10, 13) — **`refresh()`** (0.1.65,
+  from `blender_glue._timer`, at most every `REFRESH_S`; forced on a window's
+  first settle and on the overlay toggle) builds `_lines` (the overlay) and
+  `_views` (each open window's header and sections, read inside
+  `targets.acting_on`); the draw handlers only paint those — reading
+  Blender's state while drawing crashed Blender (C, main thread) when deck
+  A's IN opened the 4-Mix window: overlay on = crash, off = none, Rafael
+  2026-11-29. The **overlay**: `_draw_overlay` (a `SpaceView3D` POST_PIXEL
+  handler, only in the main window's 3D Views — not in a window that
+  `area_dupli` is building) draws the lines of `overlay_lines()` bottom right, one per session (status, "acts on" the
   pins, standby), while `overlay_on` (panel toggle); the **device windows**:
   `toggle/open_window(key)` (`screen.area_dupli` of the main window's 3D
   View, screen `SCREEN_PREFIX` + the session key, area a Text Editor with
@@ -527,7 +534,7 @@ Blender state → LED messages to the controller.
     clear (`control_surface.pin`, task 6) and the deleted pins, and also
     shows the layer states; "Overlay in the 3D View" (`control_surface.overlay`,
     task 10) above the boxes; the layer states
-    (`blender_glue.py:1543`), the scales in cm (`blender_glue.py:1562`) and
+    (`blender_glue.py:1548`), the scales in cm (`blender_glue.py:1567`) and
     the viewport grid.
 - `devices/dj_tech_4mix.json` — DJ-Tech 4-Mix profile: 170 controls
   (125 buttons, 30 absolute CCs, 9 relative controls, 4 lights, 2 meters),
@@ -824,7 +831,7 @@ Blender state → LED messages to the controller.
   suspect is a WinMM callback thread (two devices at once is new in
   0.1.62). Open, not reproduced yet.
 - **Exclusive ports** (older Windows MIDI stack): a Windows MIDI port opens in one program at a time.
-  Disconnect (or disabling the add-on, `blender_glue.py:1577`) releases it.
+  Disconnect (or disabling the add-on, `blender_glue.py:1582`) releases it.
   While another program holds it, Connect reports "port in use".
 - **`bpy.ops` from the timer makes no undo step** and does not register the
   operator (no Adjust Last Operation panel) unless called with its undo
