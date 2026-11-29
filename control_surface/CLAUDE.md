@@ -7,7 +7,7 @@ actions, and LEDs show Blender's state, whoever changed it. Plan:
 
 **Entry points:**
 - In Blender: the **DJ-Tech** tab in the 3D View sidebar (N panel), with
-  Connect / Disconnect (`blender_glue.py:1269`).
+  Connect / Disconnect (`blender_glue.py:1275`).
 - `register()` / `unregister()` in `__init__.py`.
 - Pure Python: `Profile.load` (`profile.py:94`), `Mapping.load`
   (`engine.py:74`), `Engine` (`engine.py:162`).
@@ -333,7 +333,12 @@ Blender state → LED messages to the controller.
   `editable_objects`; in Pose Mode also `selected_pose_bones`,
   `selected_pose_bones_from_active_object`, `active_pose_bone`) and
   `acting_on(device)`, the context manager around a session's operators and
-  actions. The real selection and mode never change.
+  actions. The real selection and mode never change. `SELECTION_OPERATORS`
+  (Local View, View Selected, the snap operators, delete) read the bases'
+  selection flags, not the context (the windowed check of 2026-11-29: Local
+  View isolated the selected object): for them `selecting(device)` really
+  selects the pins for the call and restores the selection and active
+  object right after.
 - `surface_view.py` (multi-device tasks 10, 13; pure) — what a device shows,
   from its profile's `layout` and its mapping: `View(engine, label_of)` with
   `current(cid, event)` (the binding that would run now: first whose `when`
@@ -359,7 +364,9 @@ Blender state → LED messages to the controller.
   whose session left, redraws the rest), `_draw_window` (a `SpaceTextEditor`
   POST_PIXEL handler, only on those screens: header with the device, its
   status and pins; per section a title and a grid of cells, `_draw_cell`
-  coloured by look as in the mockups — on orange, blink alternating every
+  coloured by look as in the mockups; sections with `beside` share a row,
+  `rows_of`; the states are read inside `targets.acting_on(device)`, so a
+  device with pins shows its pins' keys — on orange, blink alternating every
   `BLINK_MS`/2 with an orange border, off grey, free dark — name, labels,
   ⇧ SHIFT label in gold, value), `close`/`close_all` (save the position).
 - `snap.py` — snapping (task 45). The state is Blender's magnet:
@@ -397,7 +404,7 @@ Blender state → LED messages to the controller.
   - **`Session`** (`blender_glue.py:1011`) loads mapping + profile, validates
     the mapping against `STATES` and `ACTIONS`, finds and opens the ports by
     `port_name_contains`, builds the `Engine`, and starts the intro unless
-    `intro=False` (`blender_glue.py:1067`). `key` = the mapping's file stem,
+    `intro=False` (`blender_glue.py:1068`). `key` = the mapping's file stem,
     `status` its panel text; `tick()` sets `_current` around `_tick()`. The
     engine gets `run_op` / `run_act`, which wrap `run_operator` /
     `run_action` in `targets.acting_on(device)` (task 6: a device with pins
@@ -407,6 +414,7 @@ Blender state → LED messages to the controller.
     (text of a row not connected), `session_for(device)`, `connect
     (mapping_path)` (replaces only that key), `disconnect(key=None)` (one, or
     all), `connect_all()` (every plugged-in bundled mapping, errors per row);
+    a disconnect also closes that device's window (task 13);
     owner file per device (`owner_file`; the 4-Mix keeps
     `control_surface_owner.txt`); `step_value()` reads the running session's
     `step` (decision D3), `_cup_lit` the 4-Mix's session.
@@ -510,7 +518,7 @@ Blender state → LED messages to the controller.
     clear (`control_surface.pin`, task 6) and the deleted pins, and also
     shows the layer states; "Overlay in the 3D View" (`control_surface.overlay`,
     task 10) above the boxes; the layer states
-    (`blender_glue.py:1401`), the scales in cm (`blender_glue.py:1420`) and
+    (`blender_glue.py:1407`), the scales in cm (`blender_glue.py:1426`) and
     the viewport grid.
 - `devices/dj_tech_4mix.json` — DJ-Tech 4-Mix profile: 170 controls
   (125 buttons, 30 absolute CCs, 9 relative controls, 4 lights, 2 meters),
@@ -762,7 +770,7 @@ Blender state → LED messages to the controller.
 
 - **Threads:** WinMM calls `MidiIn`'s callback on its own thread. The callback
   only puts the message on a queue. `bpy` is touched only from the timer, on
-  the main thread (`blender_glue.py:1103`).
+  the main thread (`blender_glue.py:1104`).
 - **First match wins:** for one control event only one binding runs, so a
   binding with a `when` placed before one without acts as "if … otherwise"
   (e.g. CUE C: in Right view go Left, otherwise go Right).
@@ -798,7 +806,7 @@ Blender state → LED messages to the controller.
   knob gates followed, no binding runs, nothing is sent; on return every LED
   is resent. Injected ports (tests) are always active.
 - **Exclusive ports** (older Windows MIDI stack): a Windows MIDI port opens in one program at a time.
-  Disconnect (or disabling the add-on, `blender_glue.py:1435`) releases it.
+  Disconnect (or disabling the add-on, `blender_glue.py:1441`) releases it.
   While another program holds it, Connect reports "port in use".
 - **`bpy.ops` from the timer makes no undo step** and does not register the
   operator (no Adjust Last Operation panel) unless called with its undo

@@ -88,6 +88,16 @@ CHECK_TIMEOUT=900 ./run.sh check_all_add_items.py   # ~4 min: every Add menu ite
 They are not collected by pytest (named `check_*`). `run.sh` deletes the
 4-Mix window position they leave in the portable Blender's config.
 
+Multi-device (2026-11-29): `check_multi_device.py` — the 4-Mix and the
+Arduino at once (fake ports): BTN 2 Undo / held Redo through Blender's undo,
+Local View and Keyframe on the pinned cube with another object selected
+(selection unchanged), ENC 1/2/3, both device windows (size from the layout,
+on top; the 4-Mix window following deck C and Edit Mode), the overlay, a
+disconnect closing its window; screenshots. Passed on 2026-11-29 after the
+Local View fix. The validation round takes another mapping:
+`CHECK_MAPPING=arduino_micro CHECK_TIMEOUT=600 ./run.sh check_all_bindings.py`
+(not run yet for 0.1.62).
+
 ## 3. Hardware
 
 - `tools/probe_echo.py`: echoes every message back and logs it (LED checks);

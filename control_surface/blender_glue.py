@@ -1051,7 +1051,8 @@ class Session:
         device = mapping.device
 
         def run_op(name, args, call="EXEC_DEFAULT"):  # on the device's pins, if any (task 6)
-            with targets.acting_on(device):
+            pick = targets.selecting if name in targets.SELECTION_OPERATORS else targets.acting_on
+            with pick(device):
                 return run_operator(name, args, call)
 
         def run_act(name, args):
@@ -1240,6 +1241,11 @@ def disconnect(key=None):
                 s.close()
             finally:
                 _status[k] = "Disconnected"
+            try:
+                if surface_windows.is_open(k):
+                    surface_windows.close(k)  # its window shows nothing any more (task 13)
+            except Exception as e:
+                print(f"control_surface: closing the {k} window: {e}")
     if not _sessions and bpy.app.timers.is_registered(_timer):
         bpy.app.timers.unregister(_timer)
 

@@ -16,6 +16,9 @@ The result: all_bindings.json and all_bindings.md (a table, in Portuguese, for R
 
 Run from WSL (about 4 minutes; a Blender window opens; do not use the PC meanwhile):
     CHECK_TIMEOUT=600 ./run.sh check_all_bindings.py
+Another bundled mapping (multi-device task 1): CHECK_MAPPING=arduino_micro ./run.sh check_all_bindings.py
+(reports all_bindings_arduino_micro.*; each binding starts from the cube keyed on frames 1, 5
+and 10, at frame 5, playback stopped, Solid shading, no X-Ray, out of Local View).
 """
 import ctypes
 import json
@@ -34,8 +37,12 @@ control_surface.register()
 from control_surface import add_config, add_menu, adjust, blender_glue as g, grab, oswindow, props_menu  # noqa: E402
 
 u = ctypes.windll.user32
-MAPPING = json.load(open(os.path.join(root, "control_surface", "mappings", "blender_modes.json")))
-PROFILE = json.load(open(os.path.join(root, "control_surface", "devices", "dj_tech_4mix.json")))["controls"]
+_args = sys.argv[sys.argv.index("--") + 1:]
+NAME = (_args[2] if len(_args) > 2 and _args[2] else None) or os.environ.get("CHECK_MAPPING", "blender_modes")
+MAPPING_PATH = os.path.join(root, "control_surface", "mappings", NAME + ".json")
+MAPPING = json.load(open(MAPPING_PATH))
+PROFILE = json.load(open(os.path.join(root, "control_surface", "devices", MAPPING["device"] + ".json")))["controls"]
+SUFFIX = "" if NAME == "blender_modes" else "_" + NAME
 TICK = 0.15  # seconds between steps (the session ticks every 20 ms)
 
 
@@ -56,9 +63,18 @@ def send(cid, event="press"):
     c = PROFILE[cid]
     q = st["s"].queue
     if c["type"] == "button":
-        if event in ("press", "release"):
-            q.put(tuple(c["press"]))
-            q.put(tuple(c["release"]))
+        press = tuple(c["press"]) if len(c["press"]) == 3 else (c["press"][0], c["press"][1], 0x40)
+        release = tuple(c["release"]) if len(c["release"]) == 3 else (c["release"][0], c["release"][1], 0)
+        if event in ("press", "release", "tap"):
+            q.put(press)
+            q.put(release)
+        elif event == "hold-down":
+            q.put(press)
+        elif event == "hold-up":
+            q.put(release)
+    elif c["type"] == "relative" and isinstance(c.get("cw"), list):  # direction in the status byte
+        for _ in range(c.get("accumulate", 1)):
+            q.put((*c["cw" if event == "cw" else "ccw"], 0x40))
     elif c["type"] == "relative":
         b0, b1 = c["cc"]
         q.put((b0, b1, c.get("center", 64) + (1 if event == "cw" else -1)))
@@ -142,12 +158,33 @@ def reset():
         o.select_set(o == cube)
     bpy.context.view_layer.objects.active = cube
     st["s"].engine.last_error = ""
+    if MAPPING["device"] == "arduino_micro":
+        _arduino_scene(cube)
     # A hand on the mouse keeps Blender's last known mouse position fresh; here it rests, and
     # after a 4-Mix window opened and closed that position could be stale (deck A's 1 then
     # found no 3D View under it, once in 129). Nudge it over the 3D View.
     x, y = st["mouse"]
     u.SetCursorPos(x + 1, y); u.mouse_event(1, 1, 0, 0, 0)
     u.SetCursorPos(x, y); u.mouse_event(1, -1 & 0xFFFFFFFF, 0, 0, 0)
+
+
+def _arduino_scene(cube):
+    """The Arduino's bindings start from: playback stopped, Solid, no X-Ray, out of Local View,
+    the cube keyed on frames 1, 5, 10 and the frame at 5."""
+    scr = bpy.context.window_manager.windows[0].screen
+    if scr.is_animation_playing:
+        with bpy.context.temp_override(window=bpy.context.window_manager.windows[0]):
+            bpy.ops.screen.animation_cancel(restore_frame=False)
+    place = g._view3d()
+    sp = place[1].spaces.active
+    sp.shading.type = "SOLID"
+    sp.shading.show_xray = False
+    if sp.local_view:
+        g.run_operator("view3d.localview", {})
+    cube.animation_data_clear()
+    for f in (1, 5, 10):
+        cube.keyframe_insert("location", frame=f)
+    bpy.context.scene.frame_set(5)
 
 
 def when_holds(when):
@@ -189,7 +226,12 @@ def _run_binding(i, b):
     st["fired"].clear()
     st["s"].engine.last_error = ""
     if reached:
-        send(b["control"], b["event"])
+        if b["event"] == "hold":
+            send(b["control"], "hold-down")
+            yield MAPPING.get("long_press", {}).get(b["control"], 500) / 1000 + 0.2
+            send(b["control"], "hold-up")
+        else:
+            send(b["control"], b["event"])
         yield TICK + 0.15
     fired = list(st["fired"])
     res = {"i": i, "control": b["control"], "event": b["event"], "when": when, "does": label(b),
@@ -204,7 +246,7 @@ def _run_binding(i, b):
     else:
         res["result"] = "ok"
     st["results"].append(res)
-    json.dump(st["results"], open(os.path.join(out, "all_bindings.progress.json"), "w"), default=str)
+    json.dump(st["results"], open(os.path.join(out, f"all_bindings{SUFFIX}.progress.json"), "w"), default=str)
 
 
 def report():
@@ -212,7 +254,7 @@ def report():
     n = {k: sum(1 for r in rows if r["result"] == k) for k in ("ok", "error", "not reached", "other binding", "nothing fired")}
     pt = {"ok": "OK", "error": "erro", "not reached": "condição não alcançada", "other binding": "disparou outro",
           "nothing fired": "nada disparou"}
-    lines = ["# Rodada de validação — todos os bindings", "",
+    lines = [f"# Rodada de validação — todos os bindings ({NAME})", "",
              f"{len(rows)} bindings: " + ", ".join(f"{v} {pt[k]}" for k, v in n.items()), "",
              "| # | Controle | Evento | Condição | Ação | Resultado | Detalhe |", "|---|---|---|---|---|---|---|"]
     for r in rows:
@@ -221,8 +263,8 @@ def report():
                                 (f"estados: {r['states']}" if r["result"] == "not reached" else f"disparou: {r['fired']}"))
         lines.append(f"| {r['i']} | {r['control']} | {r['event']} | {cond} | {r['does']} | {pt[r['result']]} | "
                      f"{str(detail).replace('|', '/')} |")
-    open(os.path.join(out, "all_bindings.md"), "w", encoding="utf-8").write("\n".join(lines) + "\n")
-    json.dump(rows, open(os.path.join(out, "all_bindings.json"), "w"), default=str)
+    open(os.path.join(out, f"all_bindings{SUFFIX}.md"), "w", encoding="utf-8").write("\n".join(lines) + "\n")
+    json.dump(rows, open(os.path.join(out, f"all_bindings{SUFFIX}.json"), "w"), default=str)
 
 
 def start():
@@ -234,7 +276,7 @@ def start():
     st["mouse"] = (pt.x + win.width // 3, pt.y + win.height // 2)  # over the 3D View
     u.SetCursorPos(*st["mouse"])
     st["keep"] = {o.name for o in bpy.data.objects}
-    s = g.connect(midi_in=FakeIn(), midi_out=FakeOut(), intro=False)
+    s = g.connect(mapping_path=MAPPING_PATH, midi_in=FakeIn(), midi_out=FakeOut(), intro=False)
     st["s"] = s
     index = {id(b): i for i, b in enumerate(s.engine.mapping.bindings)}
     orig = s.engine._fire
@@ -264,7 +306,7 @@ def run():
     except Exception:
         import traceback
         st["results"].append({"i": -1, "result": "error", "error": traceback.format_exc()[-800:]})
-        json.dump(st["results"], open(os.path.join(out, "all_bindings.progress.json"), "w"), default=str)
+        json.dump(st["results"], open(os.path.join(out, f"all_bindings{SUFFIX}.progress.json"), "w"), default=str)
         return TICK
 
 

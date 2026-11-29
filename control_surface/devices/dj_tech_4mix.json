@@ -2691,7 +2691,7 @@
    },
    {
     "title": "Mixer",
-    "cols": 4,
+    "cols": 1,
     "cells": [
      {
       "name": "A FILTER",
@@ -2717,7 +2717,8 @@
        "D FILTER"
       ]
      }
-    ]
+    ],
+    "beside": true
    },
    {
     "title": "Deck {deck_right} (right)",
@@ -2801,7 +2802,8 @@
        "PLATTER R/{deck_right}"
       ]
      }
-    ]
+    ],
+    "beside": true
    }
   ]
  }

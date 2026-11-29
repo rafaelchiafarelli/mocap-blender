@@ -29,7 +29,8 @@ from .surface_view import FREE, View
 SCREEN_PREFIX = "Control surface: "   # + the session key (mapping file stem)
 REDRAW_S = 0.1                        # the windows follow Blender's state this often
 BLINK_MS = 400                        # one blink period in the windows
-CELL_W, LINE_H, PAD = 150, 15, 6      # px at ui_scale 1
+CELL_W, LINE_H, PAD = 104, 14, 5      # px at ui_scale 1
+GAP = 14                              # between sections side by side
 TITLE_H, HEADER_H = 20, 22
 COLORS = {  # from the claude.ai mockups (multi-device/mockups)
     "bg": (0.114, 0.114, 0.114, 1.0), "header": (0.169, 0.169, 0.169, 1.0),
@@ -70,7 +71,8 @@ def overlay_lines():
     for s in list(_sessions().values()):
         cache = {}
         try:
-            parts = [f"{t} {v}" for t, v in _view(s).status(cache)]
+            with targets.acting_on(s.engine.mapping.device):  # its states as it sees them (pins)
+                parts = [f"{t} {v}" for t, v in _view(s).status(cache)]
         except Exception as e:  # a state that cannot be read now
             parts = [f"({e})"]
         pins = targets.pinned(s.engine.mapping.device)
@@ -114,15 +116,32 @@ def is_open(key):
     return window_of(key) is not None
 
 
+def rows_of(sections):
+    """Sections grouped in rows: one with `beside` joins the row before."""
+    rows = []
+    for sec in sections:
+        if sec.get("beside") and rows:
+            rows[-1].append(sec)
+        else:
+            rows.append([sec])
+    return rows
+
+
+def _sec_w(sec):
+    return sec["cols"] * (CELL_W + PAD)
+
+
+def _sec_h(sec):
+    n = (len(sec["cells"]) + sec["cols"] - 1) // sec["cols"]
+    cell_h = max([_cell_h(c) for c in sec["cells"]] + [LINE_H])
+    return TITLE_H + n * (cell_h + PAD)
+
+
 def layout_size(sections, k=1.0):
     """Client size (w, h) in px of a device window for these sections."""
-    cols = max([s["cols"] for s in sections] + [1])
-    w = PAD + cols * (CELL_W + PAD)
-    h = HEADER_H + PAD
-    for sec in sections:
-        rows = (len(sec["cells"]) + sec["cols"] - 1) // sec["cols"]
-        cell_h = max([_cell_h(c) for c in sec["cells"]] + [LINE_H])
-        h += TITLE_H + rows * (cell_h + PAD)
+    rows = rows_of(sections)
+    w = max([PAD + sum(_sec_w(s) for s in row) + GAP * (len(row) - 1) for row in rows] + [300])
+    h = HEADER_H + PAD + sum(max(_sec_h(s) for s in row) for row in rows)
     return int(w * k), int((h + PAD) * k)
 
 
@@ -288,8 +307,10 @@ def _draw_window():
     view = _view(session)
     cache = {}
     try:
-        sections = view.sections(cache)
-        status = view.status(cache)
+        from . import targets
+        with targets.acting_on(session.engine.mapping.device):
+            sections = view.sections(cache)
+            status = view.status(cache)
     except Exception as e:
         _text(font, 10 * k, top - 20 * k, f"{session.device}: {e}", COLORS["dim"], 12 * k)
         gpu.state.blend_set("NONE")
@@ -306,18 +327,25 @@ def _draw_window():
         head += "   (standby)"
     _text(font, PAD * k, top - (HEADER_H - 6) * k, _fit(font, head, region.width - 2 * PAD * k), COLORS["title"], 12 * k)
     y = top - (HEADER_H + PAD) * k
-    for sec in sections:
-        y -= TITLE_H * k
-        _text(font, PAD * k, y + 5 * k, sec["title"], COLORS["dim"], 11 * k)
-        cell_h = max([_cell_h(c) for c in sec["cells"]] + [LINE_H])
-        for i, cell in enumerate(sec["cells"]):
-            col, row = i % sec["cols"], i // sec["cols"]
-            x = (PAD + col * (CELL_W + PAD)) * k
-            cy = y - (row + 1) * (cell_h + PAD) * k + PAD * k
-            _draw_cell(shader, font, cell, x, cy, CELL_W * k, cell_h * k, k, blink_on)
-        rows = (len(sec["cells"]) + sec["cols"] - 1) // sec["cols"]
-        y -= rows * (cell_h + PAD) * k
+    for row in rows_of(sections):
+        x0 = PAD * k
+        for sec in row:
+            _draw_section(shader, font, sec, x0, y, k, blink_on)
+            x0 += (_sec_w(sec) + GAP) * k
+        y -= max(_sec_h(s) for s in row) * k
     gpu.state.blend_set("NONE")
+
+
+def _draw_section(shader, font, sec, x0, y, k, blink_on):
+    """One section: its title, then its cells in a grid, from (x0, y) downwards."""
+    y -= TITLE_H * k
+    _text(font, x0, y + 5 * k, sec["title"], COLORS["dim"], 11 * k)
+    cell_h = max([_cell_h(c) for c in sec["cells"]] + [LINE_H])
+    for i, cell in enumerate(sec["cells"]):
+        col, row = i % sec["cols"], i // sec["cols"]
+        x = x0 + col * (CELL_W + PAD) * k
+        cy = y - (row + 1) * (cell_h + PAD) * k + PAD * k
+        _draw_cell(shader, font, cell, x, cy, CELL_W * k, cell_h * k, k, blink_on)
 
 
 def _draw_cell(shader, font, cell, x, y, w, h, k, blink_on):
@@ -332,17 +360,20 @@ def _draw_cell(shader, font, cell, x, y, w, h, k, blink_on):
         _rect(shader, x, y, w, h, COLORS.get(look, COLORS["off"]))
         text = COLORS["on_text"] if look == "on" else COLORS["free_text"] if look == FREE else COLORS["off_text"]
     ty = y + h - (LINE_H - 2) * k
-    _text(font, x + 5 * k, ty, cell["name"], text, 10 * k)
+    _text(font, x + 4 * k, ty, cell["name"], text, 9 * k)
     for cid, label, shift in cell["lines"]:
         ty -= LINE_H * k
         shown = "free" if label == FREE else (label or "—")
-        _text(font, x + 5 * k, ty, _fit(font, shown, w - 10 * k), text, 11 * k)
+        blf.size(font, 10 * k)
+        _text(font, x + 4 * k, ty, _fit(font, shown, w - 8 * k), text, 10 * k)
         if shift:
             ty -= LINE_H * k
-            _text(font, x + 5 * k, ty, _fit(font, "⇧ " + shift, w - 10 * k), COLORS["shift"] if look != "on" else text, 11 * k)
+            blf.size(font, 10 * k)
+            _text(font, x + 4 * k, ty, _fit(font, "⇧ " + shift, w - 8 * k), COLORS["shift"] if look != "on" else text, 10 * k)
     if cell["value"]:
         ty -= LINE_H * k
-        _text(font, x + 5 * k, ty, _fit(font, cell["value"], w - 10 * k), text if look == "on" else COLORS["shift"], 11 * k)
+        blf.size(font, 10 * k)
+        _text(font, x + 4 * k, ty, _fit(font, cell["value"], w - 8 * k), text if look == "on" else COLORS["shift"], 10 * k)
 
 
 # --- register ---------------------------------------------------------------------

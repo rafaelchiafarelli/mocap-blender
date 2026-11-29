@@ -1,0 +1,201 @@
+"""Windowed check (multi-device tasks 1, 2, 6, 10, 13): the 4-Mix and the Arduino Micro connected
+at once (fake ports), in a windowed Blender:
+1. the Arduino's Undo / Redo (BTN 2 tap / held 0.5 s) through Blender's real undo;
+2. pinned targets inside the 3D View override: the cube pinned to the Arduino, the monkey
+   selected; BTN 3 (Local View) isolates the cube, BTN 1 keys the cube; the selection stays;
+3. the Arduino's ENC 1 / ENC 2 / ENC 1 push (frame, shading, play) and ENC 3 (interpolation);
+4. both device windows open, sized from their layouts and kept on top; the 4-Mix window
+   follows a deck switch and Edit Mode (S2 PLAY blinks); screenshots of both and of the
+   overlay; disconnecting the Arduino closes its window.
+Writes multi_device.json and PNGs.
+
+Run from WSL (a Blender window opens for some seconds; do not use the PC meanwhile):
+    ./run.sh check_multi_device.py
+"""
+import json
+import os
+import sys
+import time
+
+import bpy
+
+root, out = sys.argv[sys.argv.index("--") + 1:][:2]
+sys.path.insert(0, root)
+import control_surface  # noqa: E402
+
+control_surface.register()
+from control_surface import blender_glue as g, oswindow, surface_view, surface_windows, targets  # noqa: E402
+
+log = []
+st = {}
+
+
+class FakeIn:
+    def close(self): pass
+
+
+class FakeOut:
+    def __init__(self): self.sent = []
+    def send(self, *m): self.sent.append(m)
+    def close(self): pass
+
+
+def ard(*m):
+    st["a"].queue.put(m)
+
+
+def key(note):
+    ard(0x90, note, 0x40)
+    ard(0x80, note, 0x00)
+
+
+def cube():
+    return bpy.data.objects.get("Cube")
+
+
+def screenshot(name, win=None):
+    win = win or bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win):
+        bpy.ops.screen.screenshot(filepath=os.path.join(out, name))
+
+
+def s0():
+    main = next(iter(oswindow.process_windows()))
+    oswindow.focus(main)
+    st["a"] = g.connect(mapping_path=g.HERE / "mappings" / "arduino_micro.json",
+                        midi_in=FakeIn(), midi_out=FakeOut(), intro=False)
+    st["fo4"] = FakeOut()
+    st["m"] = g.connect(midi_in=FakeIn(), midi_out=st["fo4"], intro=False)
+    log.append(["sessions", sorted(g._sessions)])
+    c = cube()
+    c.location.x = 0.0
+    bpy.ops.ed.undo_push(message="x0")
+    c.location.x = 2.0
+    bpy.ops.ed.undo_push(message="x2")
+
+
+def s1():
+    key(0x02)  # BTN 2 tap: Undo
+
+
+def s2():
+    log.append(["BTN 2 tap: undo -> x 0", round(cube().location.x, 3), st["a"].engine.last_error])
+    ard(0x90, 0x02, 0x40)  # held
+
+
+def s3():
+    ard(0x80, 0x02, 0x00)
+
+
+def s4():
+    log.append(["BTN 2 held 0.6 s: redo -> x 2", round(cube().location.x, 3), st["a"].engine.last_error])
+    c = cube()
+    bpy.ops.object.select_all(action="DESELECT")
+    c.select_set(True)
+    bpy.context.view_layer.objects.active = c
+    targets.pin_selection("arduino_micro")
+    bpy.ops.mesh.primitive_monkey_add(location=(4, 0, 0))
+    st["monkey"] = bpy.context.view_layer.objects.active
+    key(0x03)  # BTN 3: Local View, on the pinned cube
+
+
+def s5():
+    place = g._view3d()
+    sp = place[1].spaces.active
+    log.append(["BTN 3 local view on the pinned cube", bool(sp.local_view), cube().local_view_get(sp),
+                st["monkey"].local_view_get(sp), st["a"].engine.last_error])
+    log.append(["selection unchanged", bpy.context.view_layer.objects.active.name,
+                [o.name for o in bpy.context.selected_objects]])
+    screenshot("local-view-pinned.png")
+    key(0x03)  # out again
+    cube().animation_data_clear()
+    key(0x01)  # BTN 1: keyframe on the pinned cube
+
+
+def s6():
+    log.append(["BTN 1 keys the pinned cube", bool(g._fcurves(cube())), bool(g._fcurves(st["monkey"])),
+                st["a"].engine.last_error])
+    st["f"] = bpy.context.scene.frame_current
+    for _ in range(8):
+        ard(0x91, 0x01, 0x40)  # ENC 1: 2 frames
+    for _ in range(4):
+        ard(0x91, 0x00, 0x40)  # ENC 2: Solid -> Material
+
+
+def s7():
+    log.append(["ENC 1 +2 frames", bpy.context.scene.frame_current - st["f"]])
+    log.append(["ENC 2 shading", g._shading()])
+    bpy.context.scene.frame_set(st["f"])
+    for _ in range(4):
+        ard(0x91, 0x02, 0x40)  # ENC 3 at the keyed frame
+
+
+def s8():
+    with targets.acting_on("arduino_micro"):
+        log.append(["ENC 3 interpolation of the pinned cube's keys", g._key_interpolation(), st["a"].engine.last_error])
+    st["a"].engine.last_error = ""
+    for k in ("arduino_micro", "blender_modes"):
+        surface_windows.open_window(k)
+
+
+def s9():
+    res = {}
+    for k in ("arduino_micro", "blender_modes"):
+        h = surface_windows._hwnds.get(k)
+        res[k] = {"open": surface_windows.is_open(k), "rect": oswindow.rect(h), "topmost": oswindow.topmost(h),
+                  "want": surface_windows.layout_size(surface_view.View(g._sessions[k].engine, g.binding_label)
+                                                      .sections({}), surface_windows._scale())}
+    log.append(["device windows", res])
+    screenshot("window-arduino.png", surface_windows.window_of("arduino_micro"))
+    screenshot("window-4mix-object.png", surface_windows.window_of("blender_modes"))
+    st["m"].queue.put((0x90, 0x3A, 0x00))
+    st["m"].queue.put((0x90, 0x3B, 0x7F))  # deck switch A/C to C (old note 00, new 7F)
+    st["m"].queue.put((0x90, 0x23, 0x7F))  # S2 PLAY: Edit Mode
+    st["m"].queue.put((0x90, 0x23, 0x00))
+
+
+def s10():
+    v = surface_view.View(st["m"].engine, g.binding_label)
+    secs = v.sections({})
+    cup = next(c for c in secs[1]["cells"] if c["name"] == "CUP")
+    s2 = next(c for c in secs[0]["cells"] if c["name"] == "S2 PLAY")
+    log.append(["4-Mix window follows: deck title, CUP in Edit, S2 PLAY look", secs[1]["title"],
+                cup["lines"][0][1], s2["look"]])
+    screenshot("window-4mix-edit-deck-c.png", surface_windows.window_of("blender_modes"))
+    screenshot("overlay.png")
+    log.append(["overlay lines", surface_windows.overlay_lines()])
+    bpy.ops.object.mode_set(mode="OBJECT")
+    g.disconnect("arduino_micro")
+
+
+def s11():
+    log.append(["Arduino disconnected: its window closed", surface_windows.is_open("arduino_micro"),
+                "4-Mix window open", surface_windows.is_open("blender_modes")])
+    g.disconnect()
+
+
+def s12():
+    log.append(["all disconnected: windows closed", [w.screen.name for w in bpy.context.window_manager.windows]])
+
+
+steps = [s0, s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12]
+waits = {2: 0.7}  # BTN 2 held past 500 ms
+
+
+def run():
+    i = st.get("i", 0)
+    try:
+        if i < len(steps):
+            steps[i]()
+            st["i"] = i + 1
+            return waits.get(i, 0.6)
+    except Exception:
+        import traceback
+        log.append(["error in step", i, traceback.format_exc()[-1500:]])
+    with open(os.path.join(out, "multi_device.json"), "w") as f:
+        json.dump(log, f, indent=1, default=str)
+    bpy.ops.wm.quit_blender()
+    return None
+
+
+bpy.app.timers.register(run, first_interval=2.0, persistent=True)

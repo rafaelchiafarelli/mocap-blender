@@ -97,6 +97,42 @@ def acting_on(device):
         yield
 
 
+# Operators that read the bases' selection flags, not the context (seen 2026-11-29:
+# view3d.localview isolated the selected object under a pinned-target override). For these
+# the pins are selected for the call and the selection is put back right after.
+SELECTION_OPERATORS = {"view3d.localview", "view3d.view_selected", "view3d.snap_cursor_to_selected",
+                       "view3d.snap_selected_to_cursor", "view3d.snap_selected_to_grid",
+                       "view3d.snap_selected_to_active", "object.delete"}
+
+
+@contextlib.contextmanager
+def selecting(device):
+    """Run the body with the device's pins really selected (active first), then restore
+    the selection and the active object; unchanged without pins."""
+    objs = pinned(device)
+    if not objs:
+        yield
+        return
+    vl = bpy.context.view_layer
+    before = [o for o in vl.objects if o.select_get()]
+    active = vl.objects.active
+    try:
+        for o in before:
+            o.select_set(False)
+        for o in objs:
+            o.select_set(True)
+        vl.objects.active = objs[0]
+        with bpy.context.temp_override(**override(device)):
+            yield
+    finally:
+        for o in vl.objects:
+            o.select_set(False)
+        for o in before:
+            if o.name in vl.objects:
+                o.select_set(True)
+        vl.objects.active = active if active is None or active.name in vl.objects else None
+
+
 CLASSES = (CONTROLSURFACE_PG_pin,)
 
 

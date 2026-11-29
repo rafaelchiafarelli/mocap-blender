@@ -8,6 +8,8 @@ Profile `layout` (optional; the floating window lays the device out like this):
                  "cells": [{"name": "IN", "controls": ["IN L/{deck_left}"]}, ...]}]}
   - `{layer}` in a title or a control id is replaced by that layer's current value
     (its first value while UNKNOWN), so a deck section follows the deck switch;
+  - `"beside": true` puts a section to the right of the one before (decks and mixer
+    side by side, as on the device);
   - a cell's `controls` are shown one per line (e.g. an encoder's turn and push); a
     button's `+SHIFT` twin, if the profile has one, is shown as its second label.
 Mapping keys read here (the engine ignores them):
@@ -112,7 +114,7 @@ class View:
         return out
 
     def sections(self, cache=None):
-        """The layout with the current labels: [{"title", "cols", "cells": [{"name",
+        """The layout with the current labels: [{"title", "cols", "beside", "cells": [{"name",
         "lines": [(control, label, shift_label)], "look", "value"}]}]."""
         layout = self.e.profile.layout if hasattr(self.e.profile, "layout") else {}
         layers, players = self.e.layers, self.e.profile.layers
@@ -134,7 +136,7 @@ class View:
                 cells.append({"name": resolve(cell.get("name", cids[0] if cids else ""), layers, players),
                               "lines": lines, "look": look, "value": " · ".join(v for v in values if v)})
             out.append({"title": resolve(sec.get("title", ""), layers, players),
-                        "cols": int(sec.get("cols", 4)), "cells": cells})
+                        "cols": int(sec.get("cols", 4)), "cells": cells, "beside": bool(sec.get("beside"))})
         return out
 
 
