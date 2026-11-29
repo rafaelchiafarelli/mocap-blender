@@ -5,7 +5,8 @@ at once (fake ports), in a windowed Blender:
    the session (selection-flag operator: the pins selected for the call) isolates the cube,
    BTN 1 keys the cube; the selection stays;
 3. ENC 3 push (marker), ENC 3 (+1 frame), ENC 2 ccw (to the marker), ENC 2 push (interpolation);
-4. both device windows open, sized from their layouts and kept on top; the 4-Mix window
+4. the crash of 2026-11-29: overlay on, deck A IN opens the Add menu / 4-Mix window, 5 times;
+5. both device windows open, sized from their layouts and kept on top; the 4-Mix window
    follows a deck switch and Edit Mode (S2 PLAY blinks); screenshots of both and of the
    overlay; disconnecting the Arduino closes its window.
 Writes multi_device.json and PNGs.
@@ -174,6 +175,30 @@ def s10():
     g.disconnect("arduino_micro")
 
 
+def btn4(b0, b1):
+    st["m"].queue.put((b0, b1, 0x7F))
+    st["m"].queue.put((b0, b1, 0x00))
+
+
+def s10b():
+    """The crash of 2026-11-29 (0.1.64): overlay on + deck A IN opening the Add menu (the
+    4-Mix window built from a 3D View). Here: IN opens, OUT held closes, five times."""
+    surface_windows.overlay_on = True
+    st["m"].queue.put((0x90, 0x3B, 0x00))
+    st["m"].queue.put((0x90, 0x3A, 0x7F))  # deck A/C to A
+    btn4(0x91, 0x02)  # IN L/A: Add menu (opens the 4-Mix window)
+    st["in"] = st.get("in", 0) + 1
+
+
+def s10c():
+    from control_surface import add_menu, menu_window
+    log.append([f"IN #{st['in']}: Add menu open, 4-Mix window open, overlay lines", add_menu.is_open(),
+                menu_window.is_open(), len(surface_windows._lines)])
+    if st["in"] == 1:
+        screenshot("add-menu-overlay-on.png")
+    add_menu.close_all()
+
+
 def s11():
     log.append(["Arduino disconnected: its window closed", surface_windows.is_open("arduino_micro"),
                 "4-Mix window open", surface_windows.is_open("blender_modes")])
@@ -184,7 +209,7 @@ def s12():
     log.append(["all disconnected: windows closed", [w.screen.name for w in bpy.context.window_manager.windows]])
 
 
-steps = [s0, s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12]
+steps = [s0, s1, s2, s3, s4, s5, s6, s7, s8, s9, s10] + [s10b, s10c] * 5 + [s11, s12]
 waits = {}
 
 
@@ -192,9 +217,12 @@ def run():
     i = st.get("i", 0)
     try:
         if i < len(steps):
+            log.append(["step", i, steps[i].__name__])
+            with open(os.path.join(out, "multi_device.progress.json"), "w") as f:
+                json.dump(log, f, default=str)  # a crash shows where
             steps[i]()
             st["i"] = i + 1
-            return waits.get(i, 0.6)
+            return waits.get(i, 0.8)
     except Exception:
         import traceback
         log.append(["error in step", i, traceback.format_exc()[-1500:]])

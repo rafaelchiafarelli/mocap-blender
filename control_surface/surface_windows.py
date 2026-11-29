@@ -23,7 +23,7 @@ import bpy
 import gpu
 from gpu_extras.batch import batch_for_shader
 
-from . import oswindow
+from . import trace, oswindow
 from .surface_view import FREE, View
 
 SCREEN_PREFIX = "Control surface: "   # + the session key (mapping file stem)
@@ -92,6 +92,7 @@ def overlay_lines():
     return lines
 
 
+@trace.traced("surface_windows.refresh")
 def refresh(force=False):
     """Build the overlay lines and the open windows' contents (call from the timer, never
     from a draw handler); at most every REFRESH_S."""
@@ -210,6 +211,7 @@ def toggle(key):
         open_window(key)
 
 
+@trace.traced("surface_windows.open_window")
 def open_window(key):
     wm = bpy.context.window_manager
     main = wm.windows[0]
@@ -233,6 +235,7 @@ def open_window(key):
     _ensure_timer()
 
 
+@trace.traced("surface_windows.close")
 def close(key):
     win = window_of(key)
     _save_position(key)
@@ -283,6 +286,7 @@ def _ensure_timer():
         bpy.app.timers.register(_tick, first_interval=REDRAW_S)
 
 
+@trace.traced("surface_windows._tick")
 def _tick():
     """Size/place new windows, close the ones whose device left, redraw the rest."""
     sessions = _sessions()
@@ -302,6 +306,7 @@ def _tick():
     return REDRAW_S if open_keys else None
 
 
+@trace.traced("surface_windows._settle")
 def _settle(key, session):
     hwnd = _hwnds.get(key)
     try:

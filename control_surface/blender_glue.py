@@ -15,7 +15,7 @@ from pathlib import Path
 import bpy
 from mathutils import Matrix, Vector
 
-from . import add_config, add_menu, adjust, grab, grid_sizes, knob_select, menu_window, props_menu, snap, surface_windows, targets, tour
+from . import add_config, add_menu, adjust, grab, grid_sizes, knob_select, menu_window, props_menu, snap, surface_windows, targets, tour, trace
 
 grab.END_TOOLS_HOOKS.append(adjust.end)
 from .engine import Engine, Mapping
@@ -452,6 +452,7 @@ def _grid_note_show(text):
         bpy.app.timers.register(_grid_note_check, first_interval=0.25)
 
 
+@trace.traced("glue._grid_note_check")
 def _grid_note_check():
     global _grid_note, _grid_note_handle
     if _grid_note is not None and time.monotonic() <= _grid_note[1]:
@@ -1242,6 +1243,7 @@ class Session:
             except queue.Empty:
                 break
             self._log("IN", msg)
+            trace.write(f"IN {self.key} {msg[0]:02X} {msg[1]:02X} {msg[2]:02X}")
             self.engine.handle(*msg)
         if self.engine.active:
             try:
@@ -1333,6 +1335,7 @@ def session_for(device):
     return next((s for s in _sessions.values() if s.engine.mapping.device == device), None)
 
 
+@trace.traced("glue._timer")
 def _timer():
     if not _sessions:
         return None
@@ -1359,8 +1362,9 @@ def connect(mapping_path=DEFAULT_MAPPING, **kwargs):
     _status.pop(s.key, None)
     try:
         _fault_on()
+        trace.start(f"connect {s.key}, devices {sorted(_sessions)}")
     except Exception as e:  # diagnostics only: never block a connect
-        print(f"control_surface: faulthandler: {e}")
+        print(f"control_surface: faulthandler / trace: {e}")
     if not bpy.app.timers.is_registered(_timer):
         bpy.app.timers.register(_timer, first_interval=0.0, persistent=True)
     return s
@@ -1385,6 +1389,7 @@ def disconnect(key=None):
         bpy.app.timers.unregister(_timer)
     if not _sessions:
         try:
+            trace.stop()
             _fault_off()
         except Exception as e:
             print(f"control_surface: faulthandler: {e}")

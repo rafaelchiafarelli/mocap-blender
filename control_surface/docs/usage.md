@@ -103,8 +103,10 @@ closes the menus like SYNC; moving the mouse away or Alt+Tab does not.
 ## Troubleshooting
 
 - **Blender crashed while connected:** send `%TEMP%\control_surface_fault.log`
-  (every thread's Python stack at the crash, written since 0.1.64) together
-  with Blender's `<file>.crash.txt`.
+  (every thread's Python stack at the crash, written since 0.1.64),
+  `%TEMP%\control_surface_trace.log` (since 0.1.66: the add-on's timers and
+  window calls, the last lines show what ran last) and Blender's
+  `<file>.crash.txt`.
 
 | Symptom | Likely cause |
 |---|---|

@@ -8,6 +8,8 @@ the module imports and tests anywhere.
 import ctypes
 import os
 
+from . import trace
+
 try:
     from ctypes import wintypes
 
@@ -111,6 +113,7 @@ def frame(hwnd):
     return w - (c.right - c.left), h - (c.bottom - c.top)
 
 
+@trace.traced("oswindow.place")
 def place(hwnd, x, y, client_w, client_h):
     """Move the window to (x, y) with a client area of client_w × client_h, always on
     top of other programs' windows (so it shows even when Blender is behind
@@ -129,6 +132,7 @@ def topmost(hwnd):
     return bool(_user32.GetWindowLongW(hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST)
 
 
+@trace.traced("oswindow.focus")
 def focus(hwnd):
     """Give the keyboard back to a window of this process (allowed: it owns the foreground)."""
     if _user32 is None or not hwnd:

@@ -21,7 +21,7 @@ import os
 
 import bpy
 
-from . import add_menu, oswindow, props_menu
+from . import add_menu, oswindow, props_menu, trace
 
 WINDOW_SCREEN = "4-Mix Properties"
 CATEGORY = "4-Mix"
@@ -58,6 +58,7 @@ def _wanted():
     return props_menu.is_open() or add_menu.is_open()
 
 
+@trace.traced("menu_window.follow")
 def follow():
     """Called on every menu change: open, refit or close the window."""
     try:
@@ -73,6 +74,7 @@ def follow():
         print(f"control_surface: 4-Mix window: {e}")
 
 
+@trace.traced("menu_window._open")
 def _open():
     global _hwnd, _main_hwnd, _size, _settled, _was_down
     wm = bpy.context.window_manager
@@ -103,6 +105,7 @@ def _open():
         bpy.app.timers.register(_watch, first_interval=WATCH_S)
 
 
+@trace.traced("menu_window._close")
 def _close(win):
     global _hwnd, _size
     _save_position()
@@ -128,6 +131,7 @@ def _sidebar(win):
     return next((r for r in win.screen.areas[0].regions if r.type == "UI"), None)
 
 
+@trace.traced("menu_window._settle")
 def _settle():
     """After the window first draws: pick the 4-Mix tab, then size, place and focus it."""
     global _settled
@@ -155,6 +159,7 @@ def _unit():
     return 20 * bpy.context.preferences.system.ui_scale
 
 
+@trace.traced("menu_window._fit")
 def _fit(first=False):
     """Client size: the sidebar's width, the level's rows high (capped); position kept,
     or the remembered one when the window has just opened."""
@@ -210,6 +215,7 @@ def _save_position():
 
 # --- Click outside = SYNC ----------------------------------------------------------
 
+@trace.traced("menu_window._watch")
 def _watch():
     """While the window is open: a click outside it (on Blender or on another program)
     closes the menus like SYNC. The keyboard focus is not watched: Blender moves it

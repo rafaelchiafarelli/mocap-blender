@@ -96,9 +96,11 @@ on top; the 4-Mix window following deck C and Edit Mode), the overlay, a
 disconnect closing its window; screenshots. Passed on 2026-11-29 after the
 Local View fix. The validation round takes another mapping:
 `CHECK_MAPPING=arduino_micro CHECK_TIMEOUT=600 ./run.sh check_all_bindings.py`
-(not run yet for 0.1.62 / 0.1.63). For 0.1.63 the smoke test and
-`check_multi_device.py` were edited for the new Arduino mapping but not run
-(Rafael was working on the PC, 2026-11-29: no Blender started).
+Run on 2026-11-29 in the opensew Blender (0.1.65 code + trace):
+`blender_modes` 137/137 OK, `arduino_micro` 13/13 OK; `check_multi_device.py`
+passed 10 of 11 runs (one crash in `BLI_timer_execute`, see `CLAUDE.md`
+gotchas); the smoke test passed. The opensew Blender is picked with
+`CONTROL_SURFACE_BLENDER=…/5.2.2-opensew/blender-5.2.2-windows-x64/blender.exe`.
 
 ## 3. Hardware
 
