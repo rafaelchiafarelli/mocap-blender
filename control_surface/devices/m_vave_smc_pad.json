@@ -1,0 +1,379 @@
+{
+ "device": "M-VAVE SMC-PAD",
+ "port_name_contains": "SMC-PAD",
+ "source": "Probed over USB 2026-12-01 to 2026-12-03 with tools/probe_echo.py, a USB capture of the vendor's Midi Suite and a SysEx reader, logs and scripts in G:\\mocap-studio-downloads\\review\\2026-12-01, 2026-12-02 and 2026-12-03 (not committed). USB 4353:4B4D.",
+ "notes": [
+  "16 pads, 8 endless knobs, 10 buttons (Rafael): BT, PAD BANK, KNOB BANK, LEFT, RIGHT, PLAY, PAUSE, REC, SHIFT, NOTE REPEAT. Only LEFT to REC send (CC 25-29, channel 1, 127 press / 0 release), each tied to its name by one ordered run. The other five act inside the device.",
+  "Ports: SMC-PAD, MIDIIN2 (SMC-PAD) (a copy of the first) and MIDIIN3 (SMC-PAD) (only seen with a knob in mode 2). find_port takes the first name that contains SMC-PAD; all three contain it, and in every listing the plain name came first.",
+  "Pads: note-on 99 nn vv / note-off 89 nn 40, channel 10. PAD 1-16 here are notes 36-51: preset 1, pad bank 3, transpose 0, as Rafael had it. The factory notes are 4 + 16 x (bank - 1) for banks 1-7. Banks and transpose change the notes; nothing is sent when they change.",
+  "Transpose slides the 16-pad window over the 128 slots of the preset: slot = (bank - 1) x 16 + (pad - 1) + transpose. Notes and colours slide together (Rafael, 2026-12-03).",
+  "SHIFT + pads 1-8 = preset 1-8; 9-12 = pad curve 0-3 (3 = every hit 127); 13 / 14 = transpose -1 / +1; 15 / 16 = pad bank -1 / +1 (ordered runs, 2026-12-03). The labels 1/4 to 1/32T, swing, latch, sync and tap tempo are another layer, not found.",
+  "Knobs: absolute CC 30-37 (factory mode 0). KNOB BANK 2 = CC 38-45 (not in controls). The profile needs mode 3 (127 one way, 0 the other, one value at any speed). It has to be written on every connect, because these writes are lost at power off. All 16 knobs of preset 1 were set to mode 3 and turned right then left, one by one (2026-12-03): each sent 127s, then 0s, about 25-45 messages per turn made.",
+  "LEDs: pads stay lit in their stored RGB; note-ons do not change them (notes 36-67, channel 10, three ports). They follow SysEx writes of the RGB: Rafael saw one pad at a time, and all 16 blinking. The device's acknowledgement does not show what the LEDs do."
+ ],
+ "unverified": [
+  "knob direction: 127 = right, from the order Rafael was asked to turn in (all 16 knobs agree)",
+  "Bluetooth (ports, speed, whether WinMM lists it)",
+  "button LEDs: CC 25-29 (127, then 0) sent on the three ports lit nothing (2026-12-03); their records hold no colour; other messages not tried",
+  "SysEx writes outside preset 1",
+  "whether any setting lowers the force a pad needs"
+ ],
+ "controls": {
+  "PAD 1": {
+   "type": "button",
+   "press": [
+    153,
+    36
+   ],
+   "release": [
+    137,
+    36
+   ],
+   "led": null
+  },
+  "PAD 2": {
+   "type": "button",
+   "press": [
+    153,
+    37
+   ],
+   "release": [
+    137,
+    37
+   ],
+   "led": null
+  },
+  "PAD 3": {
+   "type": "button",
+   "press": [
+    153,
+    38
+   ],
+   "release": [
+    137,
+    38
+   ],
+   "led": null
+  },
+  "PAD 4": {
+   "type": "button",
+   "press": [
+    153,
+    39
+   ],
+   "release": [
+    137,
+    39
+   ],
+   "led": null
+  },
+  "PAD 5": {
+   "type": "button",
+   "press": [
+    153,
+    40
+   ],
+   "release": [
+    137,
+    40
+   ],
+   "led": null
+  },
+  "PAD 6": {
+   "type": "button",
+   "press": [
+    153,
+    41
+   ],
+   "release": [
+    137,
+    41
+   ],
+   "led": null
+  },
+  "PAD 7": {
+   "type": "button",
+   "press": [
+    153,
+    42
+   ],
+   "release": [
+    137,
+    42
+   ],
+   "led": null
+  },
+  "PAD 8": {
+   "type": "button",
+   "press": [
+    153,
+    43
+   ],
+   "release": [
+    137,
+    43
+   ],
+   "led": null
+  },
+  "PAD 9": {
+   "type": "button",
+   "press": [
+    153,
+    44
+   ],
+   "release": [
+    137,
+    44
+   ],
+   "led": null
+  },
+  "PAD 10": {
+   "type": "button",
+   "press": [
+    153,
+    45
+   ],
+   "release": [
+    137,
+    45
+   ],
+   "led": null
+  },
+  "PAD 11": {
+   "type": "button",
+   "press": [
+    153,
+    46
+   ],
+   "release": [
+    137,
+    46
+   ],
+   "led": null
+  },
+  "PAD 12": {
+   "type": "button",
+   "press": [
+    153,
+    47
+   ],
+   "release": [
+    137,
+    47
+   ],
+   "led": null
+  },
+  "PAD 13": {
+   "type": "button",
+   "press": [
+    153,
+    48
+   ],
+   "release": [
+    137,
+    48
+   ],
+   "led": null
+  },
+  "PAD 14": {
+   "type": "button",
+   "press": [
+    153,
+    49
+   ],
+   "release": [
+    137,
+    49
+   ],
+   "led": null
+  },
+  "PAD 15": {
+   "type": "button",
+   "press": [
+    153,
+    50
+   ],
+   "release": [
+    137,
+    50
+   ],
+   "led": null
+  },
+  "PAD 16": {
+   "type": "button",
+   "press": [
+    153,
+    51
+   ],
+   "release": [
+    137,
+    51
+   ],
+   "led": null
+  },
+  "KNOB 1": {
+   "type": "relative",
+   "cc": [
+    176,
+    30
+   ],
+   "cw": 127,
+   "ccw": 0
+  },
+  "KNOB 2": {
+   "type": "relative",
+   "cc": [
+    176,
+    31
+   ],
+   "cw": 127,
+   "ccw": 0
+  },
+  "KNOB 3": {
+   "type": "relative",
+   "cc": [
+    176,
+    32
+   ],
+   "cw": 127,
+   "ccw": 0
+  },
+  "KNOB 4": {
+   "type": "relative",
+   "cc": [
+    176,
+    33
+   ],
+   "cw": 127,
+   "ccw": 0
+  },
+  "KNOB 5": {
+   "type": "relative",
+   "cc": [
+    176,
+    34
+   ],
+   "cw": 127,
+   "ccw": 0
+  },
+  "KNOB 6": {
+   "type": "relative",
+   "cc": [
+    176,
+    35
+   ],
+   "cw": 127,
+   "ccw": 0
+  },
+  "KNOB 7": {
+   "type": "relative",
+   "cc": [
+    176,
+    36
+   ],
+   "cw": 127,
+   "ccw": 0
+  },
+  "KNOB 8": {
+   "type": "relative",
+   "cc": [
+    176,
+    37
+   ],
+   "cw": 127,
+   "ccw": 0
+  },
+  "LEFT": {
+   "type": "button",
+   "press": [
+    176,
+    25,
+    127
+   ],
+   "release": [
+    176,
+    25,
+    0
+   ],
+   "led": null
+  },
+  "RIGHT": {
+   "type": "button",
+   "press": [
+    176,
+    26,
+    127
+   ],
+   "release": [
+    176,
+    26,
+    0
+   ],
+   "led": null
+  },
+  "PLAY": {
+   "type": "button",
+   "press": [
+    176,
+    27,
+    127
+   ],
+   "release": [
+    176,
+    27,
+    0
+   ],
+   "led": null
+  },
+  "PAUSE": {
+   "type": "button",
+   "press": [
+    176,
+    28,
+    127
+   ],
+   "release": [
+    176,
+    28,
+    0
+   ],
+   "led": null
+  },
+  "REC": {
+   "type": "button",
+   "press": [
+    176,
+    29,
+    127
+   ],
+   "release": [
+    176,
+    29,
+    0
+   ],
+   "led": null
+  }
+ },
+ "sysex": {
+  "comment": "Not read by Profile yet: the add-on sends short messages only. Hex. Body after the 9-byte head: address u32, length u24, data, checksum u8, little-endian, cut in 7-bit groups lowest first, then F7.",
+  "read_globals": "F0 00 32 0D 41 00 00 00 02 00 00 00 00 40 01 00 00 6F 01 F7",
+  "write_globals_head": "F0 00 32 09 49 00 00 00 02",
+  "write_preset_1_byte_head": "F0 00 32 09 49 00 00 40 02",
+  "write_preset_3_bytes_head": "F0 00 32 09 59 00 00 40 02",
+  "checksum": "address + length + data + checksum = 0xFB (globals) / 0xFA (presets), mod 256",
+  "globals": {
+   "6": "pad bank 0-7",
+   "7": "transpose, signed",
+   "8": "pad curve 0-3",
+   "9": "aftertouch 0/1",
+   "10": "preset 0-7"
+  },
+  "preset": {
+   "bytes": 3539,
+   "buttons": "5 x 23 at 0",
+   "knobs": "16 x 6 at 115, byte 0 = mode (0 CC, 1 pressure, 2 pitch bend, 3 relative)",
+   "pads": "128 x 26 at 211, byte 2 = note, bytes 5-7 = RGB"
+  },
+  "ack": "F0 00 32 01 08 00 00 00 00 7F 01 F7"
+ }
+}
