@@ -1,7 +1,8 @@
 ## 7. SMC-PAD mapping: the scene's objects
 
-- **Status:** planned; waits for the device (task 4).
-- **Depends on:** tasks 4 (profile) and 6 (pinned targets).
+- **Status:** planned; waits for task 17. To revise before starting (2026-12-03): PAD BANK
+  and KNOB BANK send no message (the notes / CCs change instead), five buttons send (◀ ▶ PLAY PAUSE REC).
+- **Depends on:** tasks 4 (profile, done over USB), 6 (pinned targets, done) and 17 (device state: colours, knob mode, bank).
 - **Contract:**
   - In: Rafael (2026-11-28, `../design-2026-11-28.md` §6).
   - Delivers `mappings/m_vave_smc_pad.json` and the actions it needs:
