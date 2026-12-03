@@ -566,6 +566,14 @@ Blender state → LED messages to the controller.
   `ENC 3` (notes 01/00/02 on channel 2, 91 cw / 81 ccw), all keys
   `debounce_ms` 30, encoders `accumulate` 4 / `idle_ms` 200; no LEDs; `notes`
   keep the findings (bounce, noisy encoders).
+- `devices/m_vave_smc_pad.json` — M-VAVE SMC-PAD profile (multi-device task
+  4, probed over USB 2026-12-01 to 03; logs in `G:\mocap-studio-downloads\review\`,
+  not committed): 29 controls — `PAD 1`–`PAD 16` (notes 36–51, channel 10),
+  `KNOB 1`–`KNOB 8` (CC 30–37, relative: 127 cw, 0 ccw), `LEFT`, `RIGHT`,
+  `PLAY`, `PAUSE`, `REC` (CC 25–29). No mapping yet (task 7). `notes` keep the
+  findings, `unverified` what was not tried, and `sysex` the settings messages
+  (colours, knob mode, bank, transpose); `Profile` ignores the last two.
+  The knobs arrive absolute until mode 3 is written to the device.
 - `mappings/arduino_micro.json` — its mapping (0.1.63, Rafael 2026-11-29):
   ENC 1 `second_step` ±1 (push free), ENC 2 `marker_step` ±1 / push
   `interpolation_cycle`, ENC 3 `frame_step` ±1 / push `marker_add`, BTN 1
@@ -750,7 +758,8 @@ Blender state → LED messages to the controller.
     `test_surface_view.py` (tasks 10, 13: labels, looks, values, deck
     sections following the layers, free and scale controls) and
     `test_arduino.py` (multi-device task 1: the Arduino's profile on the
-    probe's messages, debounce on a real bounce, accumulate, long press) are
+    probe's messages, debounce on a real bounce, accumulate, long press) and
+    `test_smc_pad.py` (multi-device task 4: its profile on probed messages) are
     pure, with fakes; `test_oswindow.py` checks `outside_click` and the
     no-ops off Windows; `test_tour.py` the vertex walk (skipped without
     numpy); `test_grid_sizes.py` the S2 VOL size choice.

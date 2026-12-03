@@ -1,6 +1,6 @@
 ## 4. M-VAVE SMC-PAD: device profile
 
-- **Status:** planned; waits for the device to arrive.
+- **Status:** done over USB (2026-12-03, branch `4-smc-pad-profile`); Bluetooth moved to task 15 (Rafael, 2026-12-03: not now).
 - **Depends on:** task 2 (several surfaces at once).
 - **Contract:**
   - In: Rafael (2026-11-23): one of the controllers coming is the M-VAVE
@@ -22,3 +22,14 @@
 - **Pre-work (Rafael, hardware):** the device, plugged by USB (not
   Bluetooth) for the probe.
 - **Tests:** pytest: the profile loads and decodes the probe's messages.
+- **Found so far (2026-12-01 to 03, USB; details in the profile's `notes`):**
+  - 10 buttons, 5 of them send (◀ ▶ PLAY PAUSE REC = CC 25–29). PAD BANK,
+    KNOB BANK, SHIFT, NOTE REPEAT and BT act inside the device.
+  - Pad colours follow SysEx RGB writes, not notes; nothing lit the buttons
+    (CC 25–29 tried). Knobs are absolute until mode 3 is written by SysEx.
+    Setup writes were lost at power off, so they go on every connect.
+  - Sending SysEx from the add-on and following bank / transpose / preset are
+    not in this task: to plan before task 7 (Rafael). No version bump: nothing in
+    the add-on uses the profile yet.
+  - All 16 knobs (8 × 2 banks) of preset 1 checked in mode 3, one by one; the
+    profile holds bank 1 (CC 30–37), bank 2 (CC 38–45) is for task 7.

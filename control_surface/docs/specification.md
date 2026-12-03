@@ -57,7 +57,7 @@ See `01-components.drawio` and `02-classes.drawio`.
 | Pure core (no `bpy`, unit-tested) | `profile.py`, `engine.py`, `leds.py`, `knob_select.py`, `oswindow.py` | nothing but the standard library |
 | Blender glue | `blender_glue.py` (a Session per device, one timer, STATES, ACTIONS, panel, operators) | the core, `bpy` |
 | Tools | `grab.py`, `snap.py`, `adjust.py`, `add_menu.py`, `props_menu.py`, `menu_window.py`, `targets.py` | `bpy`, `bmesh`, `numpy` |
-| Data | `devices/dj_tech_4mix.json`, `mappings/blender_modes.json`; `devices/arduino_micro.json`, `mappings/arduino_micro.json` | — |
+| Data | `devices/dj_tech_4mix.json`, `mappings/blender_modes.json`; `devices/arduino_micro.json`, `mappings/arduino_micro.json`; `devices/m_vave_smc_pad.json` (no mapping yet) | — |
 
 The core receives Blender and the MIDI port as callables (`send`,
 `run_operator`, `read_state`, `clock_ms`, `run_action`), so the whole
@@ -123,7 +123,12 @@ the manual (`CUE A`, `S1 VOL`, `NAVIGATION`) and, on the decks,
 `<name> <side>/<deck>` plus `+SHIFT` (`IN L/A`, `PLATTER R/B`,
 `CUP L/C+SHIFT`). The Arduino Micro profile (`devices/arduino_micro.json`,
 multi-device task 1) has 11: `BTN 1`–`BTN 5`, `ENC 1`–`ENC 3` and
-`ENC 1 push`–`ENC 3 push`, no LEDs.
+`ENC 1 push`–`ENC 3 push`, no LEDs. The SMC-PAD profile
+(`devices/m_vave_smc_pad.json`, multi-device task 4) has 29: `PAD 1`–`PAD 16`
+(notes 36–51, pad bank 3, transpose 0), `KNOB 1`–`KNOB 8` (relative, the
+device's knob mode 3, which must be written to it on every connect; nothing
+writes it yet) and `LEFT`, `RIGHT`, `PLAY`, `PAUSE`, `REC`. Its `sysex` key
+documents the device's settings messages and is not read by the code.
 
 ### 5.2 Mapping (`mappings/<name>.json`)
 
