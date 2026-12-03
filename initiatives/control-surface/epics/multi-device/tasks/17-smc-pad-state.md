@@ -14,7 +14,7 @@
     - a pad → slot function: slot = bank × 16 + pad + transpose (bank from 0);
       the globals are re-read while connected, so a bank, transpose or preset
       changed on the device redraws the pads;
-    - a pad look (off, on, colour, blink) in the LED driver's style: only the
+    - a pad look (off, on, colour, blink) for the 128 slots in the LED driver's style: only the
       pads that changed are written;
     - the device gone (unplugged, no answer): the session says so and
       never blocks.
@@ -26,14 +26,19 @@
   acknowledgement does not show what the LED does; Rafael saw the pads blink
   (rounds at 2, 5 and 10 a second sent; the 10 was not judged apart).
   The 12th global is not identified. Only preset 1 was ever written.
-- **Open decisions (Rafael):**
-  - Which preset is Blender's: preset 8 reserved (recommended in the session),
-    which needs a first test of writing outside preset 1, or preset 1.
-  - If the device is in another preset on Connect: switch it (writing global
-    10 was never seen: needs a test, with his yes) or show a warning?
-  - Pads in banks other than the one on screen: coloured too, or only 16?
-  - Knob bank 2 (CC 38–45): same controls as bank 1, or others?
-  - How often to re-read the globals (proposed: 4 times a second).
+- **Decided (Rafael, 2026-12-03):**
+  - Presets: "pode usar os 8", read as all 8 presets being Blender's (to
+    confirm: the question offered preset 8 only). What he saved stays in the
+    device, since the writes tried so far were lost at power off.
+  - The device in another preset on Connect: the add-on switches it by itself.
+    Writing global 10 was never seen: test it first.
+  - Pads: all banks, not only the 16 on screen. The others can serve as
+    indicators or general modifiers (e.g. wireframe on / off; which, task 7).
+  - Knob bank 2: some knobs keep the same function in both banks (his example:
+    OUT); the others are free (which, task 7).
+- **Still open:** writing outside preset 1 (to test); how often to re-read the
+  globals (proposed: 4 times a second); the cost of colouring 128 pads
+  (about 0.3 ms each by the acknowledgements, what the LEDs do not measured).
 - **Pre-work (Rafael, hardware):** a yes to each new message type tried.
 - **Tests:** pytest: the captured messages are reproduced byte for byte; the
   2026-12-03 dump decodes to the knob modes and colours recorded; pad → slot

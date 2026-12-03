@@ -21,6 +21,9 @@
       the target.
     - Docs: `README.md`, `docs/specification.md`, `acoes-4mix.md` (an
       SMC-PAD table), version bump.
+- **Added (Rafael, 2026-12-03):** pads of the other banks can be indicators or
+  general modifiers (e.g. wireframe on / off); some knobs keep the same function
+  in both knob banks (his example: OUT).
 - **Open decisions (Rafael):**
   - Pages generated from the scene's collections (like the character map
     from MPFB, task 8) or filled by hand only?
