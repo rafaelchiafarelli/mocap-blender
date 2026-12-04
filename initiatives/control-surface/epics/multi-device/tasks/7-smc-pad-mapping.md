@@ -1,6 +1,6 @@
 ## 7. SMC-PAD mapping: the scene's objects
 
-- **Status:** planned; waits for task 17. To revise before starting (2026-12-03): PAD BANK
+- **Status:** planned; task 17 done. **Proposal of 2026-12-03 below, waiting for Rafael.** To revise before starting (2026-12-03): PAD BANK
   and KNOB BANK send no message (the notes / CCs change instead), five buttons send (◀ ▶ PLAY PAUSE REC).
 - **Depends on:** tasks 4 (profile, done over USB), 6 (pinned targets, done) and 17 (device state: colours, knob mode, bank).
 - **Contract:**
@@ -32,3 +32,60 @@
 - **Later, not here:** pad pressure (e.g. a light's intensity live).
 - **Tests:** pytest: the mapping validates; tap / hold / double tap decode;
   knobs change the target, not the selection. Hardware: Rafael's run.
+
+### Proposal (2026-12-03, to decide; nothing here is decided yet)
+
+**What the device imposes:** 8 presets × 8 banks × 16 pads. The preset and the
+bank are changed on the device (SHIFT + pads, PAD BANK) and the add-on reads
+them 4 times a second. Pad colours are written by the add-on (RGB, blink).
+PAD BANK, KNOB BANK, SHIFT and NOTE REPEAT send nothing. Holding SHIFT is not
+seen, so it can't be a modifier. The five buttons that send are ◀ ▶ PLAY PAUSE
+REC, whose lights did not answer.
+
+- **A pad is recognised by note + preset + bank.** Bank 8 repeats bank 4's
+  notes (factory) and preset 2 differs, so the add-on compares the note with
+  the 16 slots on screen. Within 250 ms of a bank change a press could be
+  read in the old bank: presses wait for a fresh read when unsure.
+- **Preset 1 = the scene; presets 2–8 stay free** for later (another scene set,
+  a character, a lighting session).
+- **Banks of preset 1:**
+
+  | Bank | Role | Pad |
+  |---|---|---|
+  | 1 | objects | tap = target, hold = store the selected object |
+  | 2 | cameras | tap = target, double tap = the scene's camera |
+  | 3 | lights | tap = target, hold = store |
+  | 4–6 | more objects (pages) | as bank 1 |
+  | 7 | modifiers | wireframe, X-Ray, overlays, snap, Local View, shading, … one each, lit while on |
+  | 8 | free | its notes repeat bank 4's |
+
+- **Colours:** off = empty; blue camera, yellow light, white object; brighter =
+  target; blinking = keyframe on this frame; dim red = the stored object is
+  gone; modifiers green on, dim off.
+- **Two pads held:** both are targets. **Selecting in Blender** lights that
+  object's pad but does not change the target.
+- **Filling:** by hand (hold). A "fill from the collection" button in the panel
+  can come later. Stored with the .blend as pins (task 6).
+- **Knobs** (all relative, continuous, 24 to 53 messages a movement, so steps
+  need `accumulate`):
+
+  | | Bank 1 | Bank 2 |
+  |---|---|---|
+  | 1–3 | X Y Z | the target's type: camera focal, focus, f-stop; light power, colour, size |
+  | 4–6 | rotation Z X Y | camera shift X, Y, dolly; light spot angle, blend |
+  | 7 | scale | scale |
+  | 8 | step | step |
+
+  Knobs 7 and 8 keep the same function in both banks. Rafael's "like OUT" is
+  a control not placed yet: see question 4.
+- **Buttons:** ◀ / ▶ = frame −1 / +1; PLAY = play / pause; PAUSE = undo of the
+  knobs' change (the value when the target was chosen); REC = keyframe of the
+  target.
+
+**Work, one task each:** (a) pads: objects, target, colours; (b) knobs; (c)
+modifiers bank. Each is usable alone, and (a) comes first.
+
+**Questions (Rafael):** 1. the banks table; 2. target by tap without selecting, or
+also select? 3. cameras switched here, on the 4-Mix or both? 4. what is OUT on a
+knob: leave the tool, go back to the value before, something else? 5. the modifiers
+of bank 7; 6. PAUSE and PLAY as above?
