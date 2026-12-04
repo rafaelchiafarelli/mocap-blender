@@ -38,6 +38,7 @@ class Profile:
         self.device = data.get("device", "")
         self.port_name_contains = data.get("port_name_contains", "")
         self.controls = data["controls"]
+        self.state = data.get("state")  # the module that keeps the device's settings, e.g. "smc_pad"
         self.layout = data.get("layout", {})  # how a floating window draws it (surface_view)
         # (b0, b1) -> list of (control id, spec); a button is indexed by its
         # press pair and also by its release pair when that differs.

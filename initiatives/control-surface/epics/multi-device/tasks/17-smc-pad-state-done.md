@@ -1,6 +1,6 @@
 ## 17. SMC-PAD state: colours, knob mode, bank and transpose
 
-- **Status:** planned (2026-12-03).
+- **Status:** done (2026-12-03, add-on 0.1.68, branch `17-smc-pad-state`).
 - **Depends on:** tasks 4 and 16. Task 7 (mapping) depends on this one.
 - **Contract:**
   - In: the messages in `devices/m_vave_smc_pad.json` (`sysex`, `notes`).
@@ -46,3 +46,10 @@
   with transpose +3 and bank 5 gives notes 84–86 on pads 14–16; only changed
   pads are written; Disconnect restores. Hardware: Rafael's run. The fixture is
   small pieces of the dump, not the whole file.
+- **As built (2026-12-03, 0.1.68):** knobs relative in all 8 presets, preset 1 on
+  Connect, one request at a time (8 at once never finished), a tick spends up
+  to 4 ms on it. Hardware, through `Session`: ready in 0.43 s; 1024 pads off in
+  5.2 s; ticks at most 4.7 ms; Disconnect in 1 s, 0 bytes different after.
+  Rafael saw the four rows in their colours and the first and last pads
+  blinking. Not checked: closing Blender while connected; several Blenders on
+  one SMC-PAD; installed in Blender with its timer (the run called `tick`).
