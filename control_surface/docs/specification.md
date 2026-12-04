@@ -59,7 +59,7 @@ See `01-components.drawio` and `02-classes.drawio`.
 | Pure core (no `bpy`, unit-tested) | `profile.py`, `engine.py`, `leds.py`, `knob_select.py`, `oswindow.py`, `smc_pad.py` | nothing but the standard library |
 | Blender glue | `blender_glue.py` (a Session per device, one timer, STATES, ACTIONS, panel, operators) | the core, `bpy` |
 | Tools | `grab.py`, `snap.py`, `adjust.py`, `add_menu.py`, `props_menu.py`, `menu_window.py`, `targets.py` | `bpy`, `bmesh`, `numpy` |
-| Data | `devices/dj_tech_4mix.json`, `mappings/blender_modes.json`; `devices/arduino_micro.json`, `mappings/arduino_micro.json`; `devices/m_vave_smc_pad.json` (no mapping yet) | — |
+| Data | `devices/dj_tech_4mix.json`, `mappings/blender_modes.json`; `devices/arduino_micro.json`, `mappings/arduino_micro.json`; `devices/m_vave_smc_pad.json`, `devices/m_vave_smc_mixer.json` (no mappings yet) | — |
 
 The core receives Blender and the MIDI port as callables (`send`,
 `run_operator`, `read_state`, `clock_ms`, `run_action`), so the whole
@@ -130,6 +130,9 @@ multi-device task 1) has 11: `BTN 1`–`BTN 5`, `ENC 1`–`ENC 3` and
 (notes 36–51, pad bank 3, transpose 0), `KNOB 1`–`KNOB 8` (relative, the
 device's knob mode 3, which must be written to it on every connect; `smc_pad.py` does) and `LEFT`, `RIGHT`, `PLAY`, `PAUSE`, `REC`. Its `sysex` key
 documents the device's settings messages and is not read by the code.
+The SMC-Mixer profile (`devices/m_vave_smc_mixer.json`, multi-device task 5)
+has 59: `FADER 1`–`8`, `KNOB 1`–`8`, `SQUARE` / `R` / `S` / `M` 1–8 and 11
+bottom buttons, all in its first (Mackie) bank.
 
 ### 5.2 Mapping (`mappings/<name>.json`)
 

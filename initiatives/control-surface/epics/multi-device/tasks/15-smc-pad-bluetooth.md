@@ -1,9 +1,10 @@
-## 15. SMC-PAD over Bluetooth
+## 15. SMC-PAD and SMC-Mixer over Bluetooth
 
 - **Status:** planned; not now (Rafael, 2026-12-03).
-- **Depends on:** task 4 (profile, done over USB).
+- **Depends on:** tasks 4 and 5 (profiles, done over USB).
 - **Contract:**
-  - In: the SMC-PAD is meant to be held in the hand, so wireless matters (task 4).
+  - In (the SMC-Mixer: the same questions, for `devices/m_vave_smc_mixer.json`
+    and its button lights): the SMC-PAD is meant to be held in the hand, so wireless matters (task 4).
   - Delivers: whether Windows lists it over Bluetooth to WinMM (the add-on's
     only MIDI API), its port names, whether the messages match the USB ones,
     and whether the SysEx colour writes work and how fast; the findings go in
