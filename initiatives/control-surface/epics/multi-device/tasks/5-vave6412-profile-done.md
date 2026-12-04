@@ -1,6 +1,6 @@
 ## 5. M-VAVE VAVE6412 (MIDI mixing console): device profile
 
-- **Status:** planned; waits for the device to arrive.
+- **Status:** done over USB (2026-12-03, branch `5-smc-mixer-profile`); the device is the **SMC-Mixer** (Windows name; Rafael OK). Bluetooth: task 15.
 - **Depends on:** task 2 (several surfaces at once).
 - **Contract:**
   - In: Rafael (2026-11-23): the other controller coming is the M-VAVE
@@ -25,3 +25,10 @@
   is meant to be held in the hand, so wireless matters.
 - **Pre-work (Rafael, hardware):** the device, plugged by USB for the probe.
 - **Tests:** pytest: the profile loads and decodes the probe's messages.
+- **As built (2026-12-03):** `devices/m_vave_smc_mixer.json` (named after the
+  device, not `m_vave_vave6412.json`), first (Mackie) bank only (Rafael). Faders
+  have 128 positions; knobs are relative and continuous, no push seen; the
+  buttons light by note from the computer, one colour per row seen. No
+  version bump: nothing in the add-on uses it yet. Not found: the fader lights,
+  knob rings. Not here (tell Rafael, plan in 9–12): warn in the panel when
+  second-bank messages arrive.

@@ -1,0 +1,866 @@
+{
+ "device": "M-VAVE SMC-Mixer",
+ "port_name_contains": "SMC-Mixer",
+ "source": "Probed over USB 2026-12-03 (passive listening, then button lights from the computer); logs and scripts in G:\\mocap-studio-downloads\\review\\2026-12-03 (probe-smc-mixer.log, mixer_luzes.py; not committed). USB 4353:4B4D. Treated as the plan's VAVE6412 (Rafael, 2026-12-03); Windows names it SMC-Mixer.",
+ "notes": [
+  "8 faders, 8 knobs, 8 x (square, R, S, M), 11 buttons at the bottom and SHIFT (Rafael). Its first bank speaks Mackie Control; this profile holds that bank only (Rafael, 2026-12-03).",
+  "Ports: SMC-Mixer and MIDIIN2 (SMC-Mixer), an identical copy of the first.",
+  "Faders: pitch bend E0-E7; the low byte is always 00, so 128 positions. The controls are 'absolute' on [E0+n, 00], the value is the high byte.",
+  "Knobs: relative, CC 16-23, 01 / 41 (hex), always one step a message; both this and the SMC-PAD's knobs are continuous, with no clicks (Rafael). No push seen.",
+  "Buttons: press 90 nn 7F, release 90 nn 00. Channel n (from 0): square 24+n, R 0+n, S 8+n, M 16+n.",
+  "LEDs follow note-ons from the computer on the SMC-Mixer port (90 nn 7F lit, 00 dark). Colours Rafael saw: square white, R red, S purple, M yellow, PLAY green, PAUSE and REC red, REWIND and FORWARD white. One colour per row was seen; whether it can change is not known.",
+  "The lit arrow shows the bank: left = first (Mackie), right = second. SHIFT sends nothing by itself. Nothing is sent on a bank change that was seen.",
+  "Second bank, not used: plain CC, with messages that collide (fader 1 = CC 40, knob 1 = CC 30 absolute, buttons CC 20-51), so its messages cannot be told apart. Nothing warns about it yet."
+ ],
+ "unverified": [
+  "knob direction: 01 = right, from the order Rafael was asked to turn in",
+  "STEP BACK / STEP FORWARD lights (not reported)",
+  "lights with the value 1 and on the second port (not reported)",
+  "how the bank is switched (SHIFT + arrow is a guess)",
+  "knob rings and fader lights, if any",
+  "Bluetooth"
+ ],
+ "controls": {
+  "FADER 1": {
+   "type": "absolute",
+   "cc": [
+    224,
+    0
+   ]
+  },
+  "FADER 2": {
+   "type": "absolute",
+   "cc": [
+    225,
+    0
+   ]
+  },
+  "FADER 3": {
+   "type": "absolute",
+   "cc": [
+    226,
+    0
+   ]
+  },
+  "FADER 4": {
+   "type": "absolute",
+   "cc": [
+    227,
+    0
+   ]
+  },
+  "FADER 5": {
+   "type": "absolute",
+   "cc": [
+    228,
+    0
+   ]
+  },
+  "FADER 6": {
+   "type": "absolute",
+   "cc": [
+    229,
+    0
+   ]
+  },
+  "FADER 7": {
+   "type": "absolute",
+   "cc": [
+    230,
+    0
+   ]
+  },
+  "FADER 8": {
+   "type": "absolute",
+   "cc": [
+    231,
+    0
+   ]
+  },
+  "KNOB 1": {
+   "type": "relative",
+   "cc": [
+    176,
+    16
+   ],
+   "cw": 1,
+   "ccw": 65
+  },
+  "KNOB 2": {
+   "type": "relative",
+   "cc": [
+    176,
+    17
+   ],
+   "cw": 1,
+   "ccw": 65
+  },
+  "KNOB 3": {
+   "type": "relative",
+   "cc": [
+    176,
+    18
+   ],
+   "cw": 1,
+   "ccw": 65
+  },
+  "KNOB 4": {
+   "type": "relative",
+   "cc": [
+    176,
+    19
+   ],
+   "cw": 1,
+   "ccw": 65
+  },
+  "KNOB 5": {
+   "type": "relative",
+   "cc": [
+    176,
+    20
+   ],
+   "cw": 1,
+   "ccw": 65
+  },
+  "KNOB 6": {
+   "type": "relative",
+   "cc": [
+    176,
+    21
+   ],
+   "cw": 1,
+   "ccw": 65
+  },
+  "KNOB 7": {
+   "type": "relative",
+   "cc": [
+    176,
+    22
+   ],
+   "cw": 1,
+   "ccw": 65
+  },
+  "KNOB 8": {
+   "type": "relative",
+   "cc": [
+    176,
+    23
+   ],
+   "cw": 1,
+   "ccw": 65
+  },
+  "SQUARE 1": {
+   "type": "button",
+   "press": [
+    144,
+    24,
+    127
+   ],
+   "release": [
+    144,
+    24,
+    0
+   ],
+   "led": [
+    144,
+    24
+   ]
+  },
+  "SQUARE 2": {
+   "type": "button",
+   "press": [
+    144,
+    25,
+    127
+   ],
+   "release": [
+    144,
+    25,
+    0
+   ],
+   "led": [
+    144,
+    25
+   ]
+  },
+  "SQUARE 3": {
+   "type": "button",
+   "press": [
+    144,
+    26,
+    127
+   ],
+   "release": [
+    144,
+    26,
+    0
+   ],
+   "led": [
+    144,
+    26
+   ]
+  },
+  "SQUARE 4": {
+   "type": "button",
+   "press": [
+    144,
+    27,
+    127
+   ],
+   "release": [
+    144,
+    27,
+    0
+   ],
+   "led": [
+    144,
+    27
+   ]
+  },
+  "SQUARE 5": {
+   "type": "button",
+   "press": [
+    144,
+    28,
+    127
+   ],
+   "release": [
+    144,
+    28,
+    0
+   ],
+   "led": [
+    144,
+    28
+   ]
+  },
+  "SQUARE 6": {
+   "type": "button",
+   "press": [
+    144,
+    29,
+    127
+   ],
+   "release": [
+    144,
+    29,
+    0
+   ],
+   "led": [
+    144,
+    29
+   ]
+  },
+  "SQUARE 7": {
+   "type": "button",
+   "press": [
+    144,
+    30,
+    127
+   ],
+   "release": [
+    144,
+    30,
+    0
+   ],
+   "led": [
+    144,
+    30
+   ]
+  },
+  "SQUARE 8": {
+   "type": "button",
+   "press": [
+    144,
+    31,
+    127
+   ],
+   "release": [
+    144,
+    31,
+    0
+   ],
+   "led": [
+    144,
+    31
+   ]
+  },
+  "R 1": {
+   "type": "button",
+   "press": [
+    144,
+    0,
+    127
+   ],
+   "release": [
+    144,
+    0,
+    0
+   ],
+   "led": [
+    144,
+    0
+   ]
+  },
+  "R 2": {
+   "type": "button",
+   "press": [
+    144,
+    1,
+    127
+   ],
+   "release": [
+    144,
+    1,
+    0
+   ],
+   "led": [
+    144,
+    1
+   ]
+  },
+  "R 3": {
+   "type": "button",
+   "press": [
+    144,
+    2,
+    127
+   ],
+   "release": [
+    144,
+    2,
+    0
+   ],
+   "led": [
+    144,
+    2
+   ]
+  },
+  "R 4": {
+   "type": "button",
+   "press": [
+    144,
+    3,
+    127
+   ],
+   "release": [
+    144,
+    3,
+    0
+   ],
+   "led": [
+    144,
+    3
+   ]
+  },
+  "R 5": {
+   "type": "button",
+   "press": [
+    144,
+    4,
+    127
+   ],
+   "release": [
+    144,
+    4,
+    0
+   ],
+   "led": [
+    144,
+    4
+   ]
+  },
+  "R 6": {
+   "type": "button",
+   "press": [
+    144,
+    5,
+    127
+   ],
+   "release": [
+    144,
+    5,
+    0
+   ],
+   "led": [
+    144,
+    5
+   ]
+  },
+  "R 7": {
+   "type": "button",
+   "press": [
+    144,
+    6,
+    127
+   ],
+   "release": [
+    144,
+    6,
+    0
+   ],
+   "led": [
+    144,
+    6
+   ]
+  },
+  "R 8": {
+   "type": "button",
+   "press": [
+    144,
+    7,
+    127
+   ],
+   "release": [
+    144,
+    7,
+    0
+   ],
+   "led": [
+    144,
+    7
+   ]
+  },
+  "S 1": {
+   "type": "button",
+   "press": [
+    144,
+    8,
+    127
+   ],
+   "release": [
+    144,
+    8,
+    0
+   ],
+   "led": [
+    144,
+    8
+   ]
+  },
+  "S 2": {
+   "type": "button",
+   "press": [
+    144,
+    9,
+    127
+   ],
+   "release": [
+    144,
+    9,
+    0
+   ],
+   "led": [
+    144,
+    9
+   ]
+  },
+  "S 3": {
+   "type": "button",
+   "press": [
+    144,
+    10,
+    127
+   ],
+   "release": [
+    144,
+    10,
+    0
+   ],
+   "led": [
+    144,
+    10
+   ]
+  },
+  "S 4": {
+   "type": "button",
+   "press": [
+    144,
+    11,
+    127
+   ],
+   "release": [
+    144,
+    11,
+    0
+   ],
+   "led": [
+    144,
+    11
+   ]
+  },
+  "S 5": {
+   "type": "button",
+   "press": [
+    144,
+    12,
+    127
+   ],
+   "release": [
+    144,
+    12,
+    0
+   ],
+   "led": [
+    144,
+    12
+   ]
+  },
+  "S 6": {
+   "type": "button",
+   "press": [
+    144,
+    13,
+    127
+   ],
+   "release": [
+    144,
+    13,
+    0
+   ],
+   "led": [
+    144,
+    13
+   ]
+  },
+  "S 7": {
+   "type": "button",
+   "press": [
+    144,
+    14,
+    127
+   ],
+   "release": [
+    144,
+    14,
+    0
+   ],
+   "led": [
+    144,
+    14
+   ]
+  },
+  "S 8": {
+   "type": "button",
+   "press": [
+    144,
+    15,
+    127
+   ],
+   "release": [
+    144,
+    15,
+    0
+   ],
+   "led": [
+    144,
+    15
+   ]
+  },
+  "M 1": {
+   "type": "button",
+   "press": [
+    144,
+    16,
+    127
+   ],
+   "release": [
+    144,
+    16,
+    0
+   ],
+   "led": [
+    144,
+    16
+   ]
+  },
+  "M 2": {
+   "type": "button",
+   "press": [
+    144,
+    17,
+    127
+   ],
+   "release": [
+    144,
+    17,
+    0
+   ],
+   "led": [
+    144,
+    17
+   ]
+  },
+  "M 3": {
+   "type": "button",
+   "press": [
+    144,
+    18,
+    127
+   ],
+   "release": [
+    144,
+    18,
+    0
+   ],
+   "led": [
+    144,
+    18
+   ]
+  },
+  "M 4": {
+   "type": "button",
+   "press": [
+    144,
+    19,
+    127
+   ],
+   "release": [
+    144,
+    19,
+    0
+   ],
+   "led": [
+    144,
+    19
+   ]
+  },
+  "M 5": {
+   "type": "button",
+   "press": [
+    144,
+    20,
+    127
+   ],
+   "release": [
+    144,
+    20,
+    0
+   ],
+   "led": [
+    144,
+    20
+   ]
+  },
+  "M 6": {
+   "type": "button",
+   "press": [
+    144,
+    21,
+    127
+   ],
+   "release": [
+    144,
+    21,
+    0
+   ],
+   "led": [
+    144,
+    21
+   ]
+  },
+  "M 7": {
+   "type": "button",
+   "press": [
+    144,
+    22,
+    127
+   ],
+   "release": [
+    144,
+    22,
+    0
+   ],
+   "led": [
+    144,
+    22
+   ]
+  },
+  "M 8": {
+   "type": "button",
+   "press": [
+    144,
+    23,
+    127
+   ],
+   "release": [
+    144,
+    23,
+    0
+   ],
+   "led": [
+    144,
+    23
+   ]
+  },
+  "PLAY": {
+   "type": "button",
+   "press": [
+    144,
+    94,
+    127
+   ],
+   "release": [
+    144,
+    94,
+    0
+   ],
+   "led": [
+    144,
+    94
+   ]
+  },
+  "PAUSE": {
+   "type": "button",
+   "press": [
+    144,
+    93,
+    127
+   ],
+   "release": [
+    144,
+    93,
+    0
+   ],
+   "led": [
+    144,
+    93
+   ]
+  },
+  "REC": {
+   "type": "button",
+   "press": [
+    144,
+    95,
+    127
+   ],
+   "release": [
+    144,
+    95,
+    0
+   ],
+   "led": [
+    144,
+    95
+   ]
+  },
+  "REWIND": {
+   "type": "button",
+   "press": [
+    144,
+    91,
+    127
+   ],
+   "release": [
+    144,
+    91,
+    0
+   ],
+   "led": [
+    144,
+    91
+   ]
+  },
+  "FORWARD": {
+   "type": "button",
+   "press": [
+    144,
+    92,
+    127
+   ],
+   "release": [
+    144,
+    92,
+    0
+   ],
+   "led": [
+    144,
+    92
+   ]
+  },
+  "STEP BACK": {
+   "type": "button",
+   "press": [
+    144,
+    46,
+    127
+   ],
+   "release": [
+    144,
+    46,
+    0
+   ],
+   "led": null
+  },
+  "STEP FORWARD": {
+   "type": "button",
+   "press": [
+    144,
+    47,
+    127
+   ],
+   "release": [
+    144,
+    47,
+    0
+   ],
+   "led": null
+  },
+  "UP": {
+   "type": "button",
+   "press": [
+    144,
+    96,
+    127
+   ],
+   "release": [
+    144,
+    96,
+    0
+   ],
+   "led": null
+  },
+  "DOWN": {
+   "type": "button",
+   "press": [
+    144,
+    97,
+    127
+   ],
+   "release": [
+    144,
+    97,
+    0
+   ],
+   "led": null
+  },
+  "LEFT": {
+   "type": "button",
+   "press": [
+    144,
+    98,
+    127
+   ],
+   "release": [
+    144,
+    98,
+    0
+   ],
+   "led": null
+  },
+  "RIGHT": {
+   "type": "button",
+   "press": [
+    144,
+    99,
+    127
+   ],
+   "release": [
+    144,
+    99,
+    0
+   ],
+   "led": null
+  }
+ }
+}
