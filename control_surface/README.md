@@ -3,7 +3,7 @@
 The DJ-Tech 4-Mix as an extension of Blender's interface: its controls run
 Blender commands, its LEDs show Blender's state. The add-on code is described
 file by file in [`CLAUDE.md`](CLAUDE.md); this page is the quick start for the
-next change. State on 2026-12-03: version 0.1.67 in the code (SysEx in `winmm.py`, not installed); before, 0.1.66 (the Arduino Micro's mapping of 2026-11-29; installed in the opensew Blender on G:), before: 0.1.61 installed in the portable
+next change. State on 2026-12-03: version 0.1.68 in the code (SysEx and the SMC-PAD state, not installed); before, 0.1.66 (the Arduino Micro's mapping of 2026-11-29; installed in the opensew Blender on G:), before: 0.1.61 installed in the portable
 Blender on G:.
 
 ## Use it

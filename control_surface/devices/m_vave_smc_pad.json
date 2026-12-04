@@ -18,6 +18,7 @@
   "SysEx writes outside preset 1",
   "whether any setting lowers the force a pad needs"
  ],
+ "state": "smc_pad",
  "controls": {
   "PAD 1": {
    "type": "button",
@@ -355,7 +356,7 @@
   }
  },
  "sysex": {
-  "comment": "Not read by Profile yet: the add-on sends short messages only. Hex. Body after the 9-byte head: address u32, length u24, data, checksum u8, little-endian, cut in 7-bit groups lowest first, then F7.",
+  "comment": "Documentation: smc_pad.py (the profile's state key) holds these messages itself. Hex. Body after the 9-byte head: address u32, length u24, data, checksum u8, little-endian, cut in 7-bit groups lowest first, then F7.",
   "read_globals": "F0 00 32 0D 41 00 00 00 02 00 00 00 00 40 01 00 00 6F 01 F7",
   "write_globals_head": "F0 00 32 09 49 00 00 00 02",
   "write_preset_1_byte_head": "F0 00 32 09 49 00 00 40 02",

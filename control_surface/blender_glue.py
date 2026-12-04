@@ -15,7 +15,7 @@ from pathlib import Path
 import bpy
 from mathutils import Matrix, Vector
 
-from . import add_config, add_menu, adjust, grab, grid_sizes, knob_select, menu_window, props_menu, snap, surface_windows, targets, tour, trace
+from . import add_config, add_menu, adjust, grab, grid_sizes, knob_select, menu_window, props_menu, smc_pad, snap, surface_windows, targets, tour, trace
 
 grab.END_TOOLS_HOOKS.append(adjust.end)
 from .engine import Engine, Mapping
@@ -25,6 +25,8 @@ HERE = Path(__file__).resolve().parent
 DEFAULT_MAPPING = HERE / "mappings" / "blender_modes.json"
 TICK_S = 0.02
 MAX_MESSAGES_PER_TICK = 256
+PAD_TICK_S = 0.004  # a tick spends at most this long exchanging settings with the device
+PAD_RESTORE_S = 2.0  # at most this long to give a device its settings back on Disconnect
 
 
 def _object_mode():
@@ -1143,6 +1145,7 @@ class Session:
         profile = Profile.load(HERE / "devices" / f"{mapping.device}.json")
         mapping.validate(profile, set(STATES), set(ACTIONS))
         self.port_names = ("", "")
+        self.sysex_queue = queue.SimpleQueue()
         if midi_in is None or midi_out is None:
             from . import winmm
 
@@ -1154,7 +1157,8 @@ class Session:
                 )
             midi_out = winmm.MidiOut(o)
             try:
-                midi_in = winmm.MidiIn(i, lambda *m: self.queue.put(m))
+                midi_in = winmm.MidiIn(i, lambda *m: self.queue.put(m),
+                                       self.sysex_queue.put if profile.state else None)
             except Exception:
                 midi_out.close()
                 raise
@@ -1194,6 +1198,8 @@ class Session:
             self.engine.start_intro()
         self.device = profile.device
         self.status = f"Connected: {profile.device}"
+        # The device keeps settings (colours, knob modes): task 17.
+        self.pad = smc_pad.SmcPad(midi_out.send_sysex) if profile.state == "smc_pad" else None
 
     def _log(self, kind, m, extra=""):
         if self.debug is None:
@@ -1256,9 +1262,41 @@ class Session:
                 self.engine.last_error = f"add settings: {e}"
         self._log_state()
         self.engine.update()
+        if self.pad is not None:
+            self._pad_tick()
+            self.status = f"Connected: {self.device}" + ("" if self.pad.ready else f" ({self.pad.status})")
+
+    def _pad_tick(self):
+        """The device's settings; on standby it only listens (another Blender owns it)."""
+        end = time.monotonic() + PAD_TICK_S
+        while True:
+            try:
+                while True:
+                    self.pad.receive(self.sysex_queue.get_nowait())
+            except queue.Empty:
+                pass
+            if not self.engine.active:
+                return
+            self.pad.tick(int(time.monotonic() * 1000))
+            if not self.pad.busy or time.monotonic() >= end:
+                return
+            time.sleep(0.0002)
+
+    def _pad_restore(self):
+        """Give the device back what it had; gives up after PAD_RESTORE_S."""
+        self.pad.begin_restore()
+        end = time.monotonic() + PAD_RESTORE_S
+        while not self.pad.restored and not self.pad.gone and time.monotonic() < end:
+            self._pad_tick()
+            time.sleep(0.001)
 
     def close(self):
         self.set_debug(False)
+        try:
+            if self.pad is not None and self.engine.active:
+                self._pad_restore()
+        except Exception as e:
+            print(f"control_surface: restoring the device: {e}")
         try:
             self.engine.shutdown()
         finally:

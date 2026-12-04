@@ -1,4 +1,4 @@
-# DJ-Tech 4-Mix no Blender — ações (add-on control_surface 0.1.67)
+# DJ-Tech 4-Mix no Blender — ações (add-on control_surface 0.1.68)
 
 Atualizado em 2026-11-29 (Arduino, painel e telas). "Object" e "Edit" indicam o modo do Blender em que a
 ação funciona; "—" = sem efeito nesse modo.

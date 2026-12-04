@@ -7,9 +7,9 @@ actions, and LEDs show Blender's state, whoever changed it. Plan:
 
 **Entry points:**
 - In Blender: the **DJ-Tech** tab in the 3D View sidebar (N panel), with
-  Connect / Disconnect (`blender_glue.py:1420`).
+  Connect / Disconnect (`blender_glue.py:1458`).
 - `register()` / `unregister()` in `__init__.py`.
-- Pure Python: `Profile.load` (`profile.py:94`), `Mapping.load`
+- Pure Python: `Profile.load` (`profile.py:95`), `Mapping.load`
   (`engine.py:74`), `Engine` (`engine.py:162`).
 
 **Inputs → Outputs:** a mapping (`mappings/*.json`) naming a device profile
@@ -42,11 +42,11 @@ Blender state → LED messages to the controller.
   out of the zip.
 - `profile.py` — device profile.
   - **Control types:** `button`, `absolute`, `relative`, and the output-only
-    `light` and `meter`, which are not decoded (`profile.py:61`).
-  - **Decoding:** `Profile.decode(b0, b1, b2)` (`profile.py:98`) turns a
+    `light` and `meter`, which are not decoded (`profile.py:62`).
+  - **Decoding:** `Profile.decode(b0, b1, b2)` (`profile.py:99`) turns a
     message into `(control, event)`, with event `press` / `release` / `cw` /
     `ccw` / `("value", b2)`. A relative control with a `center` gives `cw`
-    above it and `ccw` below it, whatever the speed (`profile.py:148`).
+    above it and `ccw` below it, whatever the speed (`profile.py:149`).
     Multi-device task 1 (the Arduino): a button's `press`/`release` of two
     bytes matches any velocity (press = note-on with b2 > 0); a relative
     control with `cw`/`ccw` as `[b0, b1]` pairs takes the direction from the
@@ -54,17 +54,17 @@ Blender state → LED messages to the controller.
     (a note-off is also looked up as its note-on pair). Filter settings read
     by the engine: a button's `debounce_ms`, a relative control's
     `accumulate` and `idle_ms` (validated in `Profile.__init__`).
-  - **LEDs:** `Profile.led(control)` (`profile.py:168`) gives the LED's
-    `(b0, b1)` or `None`. `all_leds()` (`profile.py:155`) lists every LED
-    address and `meters()` (`profile.py:164`) every level meter, for the
+  - **LEDs:** `Profile.led(control)` (`profile.py:169`) gives the LED's
+    `(b0, b1)` or `None`. `all_leds()` (`profile.py:156`) lists every LED
+    address and `meters()` (`profile.py:165`) every level meter, for the
     intro.
   - **Layout** (multi-device task 13): `Profile.layout`, the optional
     `layout` of the JSON (sections of cells of control ids with `{layer}`
     templates), read by `surface_view`.
-  - **Layers:** `Profile.layers` (`profile.py:77`) holds the controller's
+  - **Layers:** `Profile.layers` (`profile.py:78`) holds the controller's
     layers. A `select` layer takes the value of the last pressed control, and
     optional `channels` per value let any message on those status bytes select
-    it (checked at `profile.py:82`). A `hold` layer is true while any of its
+    it (checked at `profile.py:83`). A `hold` layer is true while any of its
     controls is held.
 - `engine.py` — the mapping format and its `validate()` (`engine.py:78`), and
   the `Engine`:
@@ -409,13 +409,25 @@ Blender state → LED messages to the controller.
   current one within `HYSTERESIS` (0.15 of a step) past a boundary, so a
   fader jittering by ±1 does not flip the grid; `nearest(size)`;
   `label(size)` ("5 mm", "2 cm", "1 m").
+- `smc_pad.py` (multi-device task 17, 0.1.68) — M-VAVE SMC-PAD settings,
+  pure: `build` / `parse_reply` (7-bit packing, checksum), `write_message`
+  refuses anything but a knob mode, a pad colour or the current preset;
+  `slot_of` (bank × 16 + pad + transpose); `SmcPad` reads globals and the 8
+  presets on Connect, sets preset 1 and every knob to relative, keeps the
+  looks asked with `set_look`, re-reads the globals every 250 ms, writes only
+  what differs, and puts everything back (`begin_restore`). A device that
+  stops answering counts as gone and is read again every 2 s.
+  - Gotcha: one request at a time (`WINDOW`). With 8 at once the device
+    never finished answering (2026-12-03).
+  - Gotcha: on standby the originals stay with the other Blender's writes; two
+    Blenders on one SMC-PAD can save each other's colours as the originals.
 - `knob_select.py` — `pick(n, anchor, value)`: the object index for a
   centre-tap knob's position, proportional (the travel is split evenly over
   the objects; the ends land on the last/first). Pure.
 - `winmm.py` — Windows MIDI through `winmm.dll` + `ctypes`: `list_ports()`
   (`winmm.py:108`), `find_port()` (`winmm.py:123`), `MidiIn` (`winmm.py:136`,
   callback on a WinMM thread) and `MidiOut` (`winmm.py:226`).
-  - **SysEx** (multi-device task 16, 0.1.67; no session uses it yet):
+  - **SysEx** (multi-device task 16, 0.1.67; used by a session whose profile has `state`):
     `MidiIn(..., on_sysex=f)` joins parts and calls `f(bytes)` from its own
     thread (`winmm.py:179`), giving each of 8 buffers back after every message.
     `MidiOut.send_sysex()` (`winmm.py:241`) queues the message and returns; a
@@ -425,10 +437,10 @@ Blender state → LED messages to the controller.
   - Gotcha: `MidiOut.close()` waits up to 2 s for the thread; if the driver
     never lets go it leaves the port open rather than hang Blender.
 - `blender_glue.py` — the Blender side:
-  - **`Session`** (`blender_glue.py:1137`) loads mapping + profile, validates
+  - **`Session`** (`blender_glue.py:1139`) loads mapping + profile, validates
     the mapping against `STATES` and `ACTIONS`, finds and opens the ports by
     `port_name_contains`, builds the `Engine`, and starts the intro unless
-    `intro=False` (`blender_glue.py:1194`). `key` = the mapping's file stem,
+    `intro=False` (`blender_glue.py:1198`). `key` = the mapping's file stem,
     `status` its panel text; `tick()` sets `_current` around `_tick()`. The
     engine gets `run_op` / `run_act`, which wrap `run_operator` /
     `run_action` in `targets.acting_on(device)` (task 6: a device with pins
@@ -445,20 +457,20 @@ Blender state → LED messages to the controller.
   - **The timer:** one `bpy.app.timers` tick every 20 ms
     (`blender_glue.py:26`) for every session: drains its input queue and
     updates its LEDs; an exception goes to that session's `status`.
-  - **`STATES`** (`blender_glue.py:94`):
-    - `object_mode` (`blender_glue.py:30`);
-    - `view_perspective` (`blender_glue.py:40`): `PERSP` / `ORTHO` /
+  - **`STATES`** (`blender_glue.py:96`):
+    - `object_mode` (`blender_glue.py:32`);
+    - `view_perspective` (`blender_glue.py:42`): `PERSP` / `ORTHO` /
       `CAMERA` of the first 3D View, or `NONE`;
-    - `view_axis` (`blender_glue.py:54`): which of `AXIS_VIEWS`
-      (`blender_glue.py:47`) the first 3D View looks along, else `NONE`
+    - `view_axis` (`blender_glue.py:56`): which of `AXIS_VIEWS`
+      (`blender_glue.py:49`) the first 3D View looks along, else `NONE`
       (also `NONE` in camera view);
     - `orbit_selection`: Preferences → Navigation → Orbit Around
       Selection (`True`/`False`).
-  - **`ACTIONS`** (`blender_glue.py:954`):
-    - `camera_move(x, y, forward)` (`blender_glue.py:136`) moves the scene
+  - **`ACTIONS`** (`blender_glue.py:956`):
+    - `camera_move(x, y, forward)` (`blender_glue.py:138`) moves the scene
       camera in metres along its own right/up axes and its view direction (a
       dolly; the lens is not touched);
-    - `view_move(x, y)` (`blender_glue.py:147`) moves the first 3D View's
+    - `view_move(x, y)` (`blender_glue.py:149`) moves the first 3D View's
       centre in metres along the view's right/up (the same directions as
       `view_pan` PANRIGHT/PANUP);
     - `view_projection(type)` sets the first 3D View to `ORTHO`/`PERSP`
@@ -528,7 +540,7 @@ Blender state → LED messages to the controller.
     - `orbit_selection_toggle()` flips Orbit Around Selection. Actions, not
       `wm.context_set_enum`/`wm.context_toggle`: those return
       `{'CANCELLED'}` for non-undo data and would show as an error.
-  - **`run_operator()`** (`blender_glue.py:1037`) runs an operator with a
+  - **`run_operator()`** (`blender_glue.py:1039`) runs an operator with a
     3D View context override and the `call` execution context; `undo=True`
     passes bpy.ops' undo flag, with the window but no area in the context
     (task 52; a registered operator lays out Blender's Adjust Last Operation
@@ -551,7 +563,7 @@ Blender state → LED messages to the controller.
     clear (`control_surface.pin`, task 6) and the deleted pins, and also
     shows the layer states; "Overlay in the 3D View" (`control_surface.overlay`,
     task 10) above the boxes; the layer states
-    (`blender_glue.py:1553`), the scales in cm (`blender_glue.py:1572`) and
+    (`blender_glue.py:1591`), the scales in cm (`blender_glue.py:1610`) and
     the viewport grid.
 - `devices/dj_tech_4mix.json` — DJ-Tech 4-Mix profile: 170 controls
   (125 buttons, 30 absolute CCs, 9 relative controls, 4 lights, 2 meters),
@@ -768,7 +780,8 @@ Blender state → LED messages to the controller.
     `test_arduino.py` (multi-device task 1: the Arduino's profile on the
     probe's messages, debounce on a real bounce, accumulate, long press) and
     `test_smc_pad.py` (multi-device task 4: its profile on probed messages) and
-    `test_winmm_sysex.py` (task 16: SysEx on a fake winmm.dll) are
+    `test_winmm_sysex.py` (task 16: SysEx on a fake winmm.dll) and
+    `test_smc_pad_state.py` (task 17: a fake SMC-PAD) are
     pure, with fakes; `test_oswindow.py` checks `outside_click` and the
     no-ops off Windows; `test_tour.py` the vertex walk (skipped without
     numpy); `test_grid_sizes.py` the S2 VOL size choice.
@@ -814,7 +827,7 @@ Blender state → LED messages to the controller.
 
 - **Threads:** WinMM calls `MidiIn`'s callback on its own thread. The callback
   only puts the message on a queue. `bpy` is touched only from the timer, on
-  the main thread (`blender_glue.py:1230`).
+  the main thread (`blender_glue.py:1236`).
 - **First match wins:** for one control event only one binding runs, so a
   binding with a `when` placed before one without acts as "if … otherwise"
   (e.g. CUE C: in Right view go Left, otherwise go Right).
@@ -868,7 +881,7 @@ Blender state → LED messages to the controller.
   the Arduino's overlay status (the only heavy work that ran with the
   overlay on).
 - **Exclusive ports** (older Windows MIDI stack): a Windows MIDI port opens in one program at a time.
-  Disconnect (or disabling the add-on, `blender_glue.py:1587`) releases it.
+  Disconnect (or disabling the add-on, `blender_glue.py:1625`) releases it.
   While another program holds it, Connect reports "port in use".
 - **`bpy.ops` from the timer makes no undo step** and does not register the
   operator (no Adjust Last Operation panel) unless called with its undo
@@ -907,7 +920,7 @@ Blender state → LED messages to the controller.
   only in the Virtual DJ map; not seen on the hardware, Rafael: consider it
   works). A–D, SHIFT and the deck switches have none.
 - **Release:** a note-on with velocity 0 and a note-off (0x8n) both decode as
-  `release` (`profile.py:108`, `profile.py:134`).
+  `release` (`profile.py:109`, `profile.py:135`).
 - **Platter resolution:** ~390 pulses per turn, every message ±1 whatever
   the speed (measured 2026-11-21, one counter-clockwise turn: 393 × `3F`,
   decoded `ccw` as expected).

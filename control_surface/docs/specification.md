@@ -1,6 +1,6 @@
 # control_surface — software specification
 
-State: version 0.1.67, 2026-12-03. This page describes what the add-on does
+State: version 0.1.68, 2026-12-03. This page describes what the add-on does
 and how it is built. What each button does today, in one table, is in
 [`../README.md`](../README.md) and, in Portuguese, in
 [`../acoes-4mix.md`](../acoes-4mix.md). The file-by-file as-built notes are in
@@ -42,8 +42,8 @@ platforms other than Windows (`blender_manifest.toml` declares
 - **MIDI**: WinMM (`winmm.dll` through `ctypes`, nothing to install). With
   Windows MIDI Services (the new Windows 11 stack) a port is multi-client, so
   two Blenders can open the controller at once (§9.9). Short messages, and
-  SysEx since 0.1.67 (`MidiOut.send_sysex`, `MidiIn` `on_sysex`; no device uses
-  it yet), each on its own thread so a hung driver does not block Blender.
+  SysEx since 0.1.67 (`MidiOut.send_sysex`, `MidiIn` `on_sysex`; used by the
+  SMC-PAD, 0.1.68), each on its own thread so a hung driver does not block Blender.
 - **Windows API**: `user32.dll` through `ctypes` to size, place and focus the
   4-Mix window and to read the mouse buttons (`oswindow.py`).
 - **Python**: Blender's bundled Python, with `numpy` (bundled) for snapping.
@@ -56,7 +56,7 @@ See `01-components.drawio` and `02-classes.drawio`.
 | Layer | Modules | Depends on |
 |---|---|---|
 | Controller I/O | `winmm.py` | WinMM |
-| Pure core (no `bpy`, unit-tested) | `profile.py`, `engine.py`, `leds.py`, `knob_select.py`, `oswindow.py` | nothing but the standard library |
+| Pure core (no `bpy`, unit-tested) | `profile.py`, `engine.py`, `leds.py`, `knob_select.py`, `oswindow.py`, `smc_pad.py` | nothing but the standard library |
 | Blender glue | `blender_glue.py` (a Session per device, one timer, STATES, ACTIONS, panel, operators) | the core, `bpy` |
 | Tools | `grab.py`, `snap.py`, `adjust.py`, `add_menu.py`, `props_menu.py`, `menu_window.py`, `targets.py` | `bpy`, `bmesh`, `numpy` |
 | Data | `devices/dj_tech_4mix.json`, `mappings/blender_modes.json`; `devices/arduino_micro.json`, `mappings/arduino_micro.json`; `devices/m_vave_smc_pad.json` (no mapping yet) | — |
@@ -128,8 +128,7 @@ multi-device task 1) has 11: `BTN 1`–`BTN 5`, `ENC 1`–`ENC 3` and
 `ENC 1 push`–`ENC 3 push`, no LEDs. The SMC-PAD profile
 (`devices/m_vave_smc_pad.json`, multi-device task 4) has 29: `PAD 1`–`PAD 16`
 (notes 36–51, pad bank 3, transpose 0), `KNOB 1`–`KNOB 8` (relative, the
-device's knob mode 3, which must be written to it on every connect; nothing
-writes it yet) and `LEFT`, `RIGHT`, `PLAY`, `PAUSE`, `REC`. Its `sysex` key
+device's knob mode 3, which must be written to it on every connect; `smc_pad.py` does) and `LEFT`, `RIGHT`, `PLAY`, `PAUSE`, `REC`. Its `sysex` key
 documents the device's settings messages and is not read by the code.
 
 ### 5.2 Mapping (`mappings/<name>.json`)

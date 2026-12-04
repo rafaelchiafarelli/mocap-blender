@@ -4,7 +4,7 @@ Three levels, from cheapest to the hardware.
 
 ## 1. pytest (every commit)
 
-From the `mocap-blender` root: `pytest -q` (221 tests + 1 skipped without numpy, 2026-12-03, ~2 s).
+From the `mocap-blender` root: `pytest -q` (243 tests + 1 skipped without numpy, 2026-12-03, ~2 s).
 
 | File | What |
 |---|---|
