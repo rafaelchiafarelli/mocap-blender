@@ -27,16 +27,17 @@
   (rounds at 2, 5 and 10 a second sent; the 10 was not judged apart).
   The 12th global is not identified. Only preset 1 was ever written.
 - **Decided (Rafael, 2026-12-03):**
-  - Presets: "pode usar os 8", read as all 8 presets being Blender's (to
-    confirm: the question offered preset 8 only). What he saved stays in the
+  - Presets: all 8 are Blender's (confirmed). What he saved stays in the
     device, since the writes tried so far were lost at power off.
   - The device in another preset on Connect: the add-on switches it by itself.
-    Writing global 10 was never seen: test it first.
+    Tested 2026-12-03: writing global 10 changes the preset
+    and back, and a colour write in preset 2 changed only that pad (read back). Rafael did not notice the
+    white pad in preset 2, so what the LEDs show there is still to be seen.
   - Pads: all banks, not only the 16 on screen. The others can serve as
     indicators or general modifiers (e.g. wireframe on / off; which, task 7).
   - Knob bank 2: some knobs keep the same function in both banks (his example:
     OUT); the others are free (which, task 7).
-- **Still open:** writing outside preset 1 (to test); how often to re-read the
+- **Still open:** how often to re-read the
   globals (proposed: 4 times a second); the cost of colouring 128 pads
   (about 0.3 ms each by the acknowledgements, what the LEDs do not measured).
 - **Pre-work (Rafael, hardware):** a yes to each new message type tried.

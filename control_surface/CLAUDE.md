@@ -413,9 +413,17 @@ Blender state → LED messages to the controller.
   centre-tap knob's position, proportional (the travel is split evenly over
   the objects; the ends land on the last/first). Pure.
 - `winmm.py` — Windows MIDI through `winmm.dll` + `ctypes`: `list_ports()`
-  (`winmm.py:78`), `find_port()` (`winmm.py:93`), `MidiIn` (`winmm.py:102`,
-  callback on a WinMM thread) and `MidiOut` (`winmm.py:125`). Short messages
-  only.
+  (`winmm.py:108`), `find_port()` (`winmm.py:123`), `MidiIn` (`winmm.py:136`,
+  callback on a WinMM thread) and `MidiOut` (`winmm.py:226`).
+  - **SysEx** (multi-device task 16, 0.1.67; no session uses it yet):
+    `MidiIn(..., on_sysex=f)` joins parts and calls `f(bytes)` from its own
+    thread (`winmm.py:179`), giving each of 8 buffers back after every message.
+    `MidiOut.send_sysex()` (`winmm.py:241`) queues the message and returns; a
+    thread sends (`winmm.py:264`). A failure is in `sysex_error`; once the
+    driver holds a message over 2 s, `stuck()` (`winmm.py:259`) is true and
+    `send_sysex` raises.
+  - Gotcha: `MidiOut.close()` waits up to 2 s for the thread; if the driver
+    never lets go it leaves the port open rather than hang Blender.
 - `blender_glue.py` — the Blender side:
   - **`Session`** (`blender_glue.py:1137`) loads mapping + profile, validates
     the mapping against `STATES` and `ACTIONS`, finds and opens the ports by
@@ -759,7 +767,8 @@ Blender state → LED messages to the controller.
     sections following the layers, free and scale controls) and
     `test_arduino.py` (multi-device task 1: the Arduino's profile on the
     probe's messages, debounce on a real bounce, accumulate, long press) and
-    `test_smc_pad.py` (multi-device task 4: its profile on probed messages) are
+    `test_smc_pad.py` (multi-device task 4: its profile on probed messages) and
+    `test_winmm_sysex.py` (task 16: SysEx on a fake winmm.dll) are
     pure, with fakes; `test_oswindow.py` checks `outside_click` and the
     no-ops off Windows; `test_tour.py` the vertex walk (skipped without
     numpy); `test_grid_sizes.py` the S2 VOL size choice.

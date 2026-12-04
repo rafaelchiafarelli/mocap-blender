@@ -1,6 +1,6 @@
 ## 16. SysEx in the MIDI module
 
-- **Status:** planned (2026-12-03).
+- **Status:** done (2026-12-03, add-on 0.1.67, branch `16-sysex-transport`).
 - **Depends on:** task 4 (done over USB).
 - **Contract:**
   - In: `winmm.py` handles 3-byte messages only and ignores SysEx; the
@@ -25,3 +25,11 @@
 - **Tests:** pytest with a fake WinMM: send, parts joined, buffers returned
   over 100 messages, time limit, close. Hardware (Rafael's PC): the full read
   of the SMC-PAD 10 times in a row, identical, the 4-Mix still working.
+- **As built (2026-12-03, 0.1.67):** sending and SysEx reading each have their
+  own thread. `send_sysex` returns at once; failures are in `sysex_error`.
+  Hardware: 2 runs of 10 full reads of the SMC-PAD, all 20 identical (29 of 29
+  replies, about 0.13 s each), closing in 2 ms.
+  Then both devices at once for 3 minutes: 550 full reads of the SMC-PAD, no
+  failure, all identical, while the 4-Mix sent 3010 messages and its CUE A–D
+  LEDs followed the computer (Rafael). Not run: the add-on itself with the
+  two devices (no session uses SysEx yet).
