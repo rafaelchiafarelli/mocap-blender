@@ -1,6 +1,6 @@
 # control_surface — software specification
 
-State: version 0.1.66, 2026-11-29. This page describes what the add-on does
+State: version 0.1.67, 2026-12-03. This page describes what the add-on does
 and how it is built. What each button does today, in one table, is in
 [`../README.md`](../README.md) and, in Portuguese, in
 [`../acoes-4mix.md`](../acoes-4mix.md). The file-by-file as-built notes are in
@@ -41,7 +41,9 @@ platforms other than Windows (`blender_manifest.toml` declares
   installed with `blender --command extension build / install-file`.
 - **MIDI**: WinMM (`winmm.dll` through `ctypes`, nothing to install). With
   Windows MIDI Services (the new Windows 11 stack) a port is multi-client, so
-  two Blenders can open the controller at once (§9.9).
+  two Blenders can open the controller at once (§9.9). Short messages, and
+  SysEx since 0.1.67 (`MidiOut.send_sysex`, `MidiIn` `on_sysex`; no device uses
+  it yet), each on its own thread so a hung driver does not block Blender.
 - **Windows API**: `user32.dll` through `ctypes` to size, place and focus the
   4-Mix window and to read the mouse buttons (`oswindow.py`).
 - **Python**: Blender's bundled Python, with `numpy` (bundled) for snapping.
