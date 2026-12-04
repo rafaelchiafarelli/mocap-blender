@@ -1,6 +1,6 @@
 ## 7. SMC-PAD mapping: the scene's objects
 
-- **Status:** planned; task 17 done. **Proposal of 2026-12-03 below, waiting for Rafael.** To revise before starting (2026-12-03): PAD BANK
+- **Status:** planned; task 17 done. **Split (2026-12-03): this task = the pads of banks 1–6; knobs = task 18; modifiers bank = task 19.** To revise before starting (2026-12-03): PAD BANK
   and KNOB BANK send no message (the notes / CCs change instead), five buttons send (◀ ▶ PLAY PAUSE REC).
 - **Depends on:** tasks 4 (profile, done over USB), 6 (pinned targets, done) and 17 (device state: colours, knob mode, bank).
 - **Contract:**
@@ -33,7 +33,17 @@
 - **Tests:** pytest: the mapping validates; tap / hold / double tap decode;
   knobs change the target, not the selection. Hardware: Rafael's run.
 
-### Proposal (2026-12-03, to decide; nothing here is decided yet)
+### Decided (Rafael, 2026-12-03)
+
+- The banks table below; a tap sets the **target only**, never the selection;
+  cameras are switched **here** (double tap).
+- **He will change these rules while modeling**, as he learns what he needs. So the
+  rules are data: what each bank does, the colours, and what tap / hold /
+  double tap do live in `mappings/m_vave_smc_pad.json`, checked at Connect with
+  a clear error, and changing them needs no code (a new *kind* of action does).
+  `acoes-smc-pad.md` (Portuguese) lists the rules in force, kept in step.
+
+### Proposal (2026-12-03; decided above where it says so)
 
 **What the device imposes:** 8 presets × 8 banks × 16 pads. The preset and the
 bank are changed on the device (SHIFT + pads, PAD BANK) and the add-on reads
@@ -85,7 +95,6 @@ REC, whose lights did not answer.
 **Work, one task each:** (a) pads: objects, target, colours; (b) knobs; (c)
 modifiers bank. Each is usable alone, and (a) comes first.
 
-**Questions (Rafael):** 1. the banks table; 2. target by tap without selecting, or
-also select? 3. cameras switched here, on the 4-Mix or both? 4. what is OUT on a
+**Still open (tasks 18, 19):** 4. what is OUT on a
 knob: leave the tool, go back to the value before, something else? 5. the modifiers
 of bank 7; 6. PAUSE and PLAY as above?
