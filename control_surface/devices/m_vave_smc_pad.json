@@ -377,5 +377,204 @@
    "pads": "128 x 26 at 211, byte 2 = note, bytes 5-7 = RGB"
   },
   "ack": "F0 00 32 01 08 00 00 00 00 7F 01 F7"
+ },
+ "layout": {
+  "comment": "Epic direction, task 5: the SMC-PAD window. Pads in four rows of four, PAD 1-4 on top (the order on the device is to be confirmed by Rafael); a pad cell shows the object stored in the visible slot and its colour, not a binding.",
+  "sections": [
+   {
+    "title": "Pads",
+    "cols": 4,
+    "cells": [
+     {
+      "name": "PAD 1",
+      "controls": [
+       "PAD 1"
+      ]
+     },
+     {
+      "name": "PAD 2",
+      "controls": [
+       "PAD 2"
+      ]
+     },
+     {
+      "name": "PAD 3",
+      "controls": [
+       "PAD 3"
+      ]
+     },
+     {
+      "name": "PAD 4",
+      "controls": [
+       "PAD 4"
+      ]
+     },
+     {
+      "name": "PAD 5",
+      "controls": [
+       "PAD 5"
+      ]
+     },
+     {
+      "name": "PAD 6",
+      "controls": [
+       "PAD 6"
+      ]
+     },
+     {
+      "name": "PAD 7",
+      "controls": [
+       "PAD 7"
+      ]
+     },
+     {
+      "name": "PAD 8",
+      "controls": [
+       "PAD 8"
+      ]
+     },
+     {
+      "name": "PAD 9",
+      "controls": [
+       "PAD 9"
+      ]
+     },
+     {
+      "name": "PAD 10",
+      "controls": [
+       "PAD 10"
+      ]
+     },
+     {
+      "name": "PAD 11",
+      "controls": [
+       "PAD 11"
+      ]
+     },
+     {
+      "name": "PAD 12",
+      "controls": [
+       "PAD 12"
+      ]
+     },
+     {
+      "name": "PAD 13",
+      "controls": [
+       "PAD 13"
+      ]
+     },
+     {
+      "name": "PAD 14",
+      "controls": [
+       "PAD 14"
+      ]
+     },
+     {
+      "name": "PAD 15",
+      "controls": [
+       "PAD 15"
+      ]
+     },
+     {
+      "name": "PAD 16",
+      "controls": [
+       "PAD 16"
+      ]
+     }
+    ],
+    "pads": true
+   },
+   {
+    "title": "Knobs",
+    "cols": 4,
+    "cells": [
+     {
+      "name": "KNOB 1",
+      "controls": [
+       "KNOB 1"
+      ]
+     },
+     {
+      "name": "KNOB 2",
+      "controls": [
+       "KNOB 2"
+      ]
+     },
+     {
+      "name": "KNOB 3",
+      "controls": [
+       "KNOB 3"
+      ]
+     },
+     {
+      "name": "KNOB 4",
+      "controls": [
+       "KNOB 4"
+      ]
+     },
+     {
+      "name": "KNOB 5",
+      "controls": [
+       "KNOB 5"
+      ]
+     },
+     {
+      "name": "KNOB 6",
+      "controls": [
+       "KNOB 6"
+      ]
+     },
+     {
+      "name": "KNOB 7",
+      "controls": [
+       "KNOB 7"
+      ]
+     },
+     {
+      "name": "KNOB 8",
+      "controls": [
+       "KNOB 8"
+      ]
+     }
+    ],
+    "beside": true
+   },
+   {
+    "title": "Buttons",
+    "cols": 5,
+    "cells": [
+     {
+      "name": "LEFT",
+      "controls": [
+       "LEFT"
+      ]
+     },
+     {
+      "name": "RIGHT",
+      "controls": [
+       "RIGHT"
+      ]
+     },
+     {
+      "name": "PLAY",
+      "controls": [
+       "PLAY"
+      ]
+     },
+     {
+      "name": "PAUSE",
+      "controls": [
+       "PAUSE"
+      ]
+     },
+     {
+      "name": "REC",
+      "controls": [
+       "REC"
+      ]
+     }
+    ]
+   }
+  ]
  }
 }

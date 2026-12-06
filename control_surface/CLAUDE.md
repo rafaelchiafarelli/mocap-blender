@@ -350,7 +350,11 @@ Blender state → LED messages to the controller.
   `show` state, `fmt`), `status()` (the mapping's `status` + the scales) and
   `sections()` (the layout with `{layer}` resolved by `resolve` — a deck
   section follows the deck switch, the first value while UNKNOWN — each cell
-  its lines (control, label, `+SHIFT` twin's label), look and value).
+  its lines (control, label, `+SHIFT` twin's label), look and value; a section's
+  `pads` flag is kept). `apply_pads(sections, pad_of)` (epic direction, task 5): in a
+  `pads` section each pad cell takes what `pad_of(cid)` says the pad holds — label (the
+  stored object, "empty", "deleted"), the bank's role as its value, look and `rgb`; a
+  pad outside the rules is free.
 - `surface_windows.py` (multi-device tasks 10, 13) — **`refresh()`** (0.1.65,
   from `blender_glue._timer`, at most every `REFRESH_S`; forced on a window's
   first settle and on the overlay toggle) builds `_lines` (the overlay) and
@@ -377,6 +381,12 @@ Blender state → LED messages to the controller.
   device with pins shows its pins' keys — on orange, blink alternating every
   `BLINK_MS`/2 with an orange border, off grey, free dark — name, labels,
   ⇧ SHIFT label in gold, value), `close`/`close_all` (save the position).
+  The SMC-PAD (epic direction, task 5): `refresh` runs `apply_pads` with `_pad_of`
+  (the 16 slots `smc.visible()` shows → the rules' bank, `board.info`, `rules.look`,
+  the object from `pad_objects.stored`) and puts `_pad_status` (preset, bank and its
+  role, or "reading the device…") before the mapping's status; `_draw_cell` paints a
+  cell with an `rgb` in that colour (blinking: 35 % on the off half), dark text on
+  light colours.
 - `trace.py` (0.1.66) — a trace for an intermittent crash: `start(header)`
   (at each connect; the file starts over at the first), `write(line)`,
   `stop()` (when the last device disconnects), and the decorator
@@ -678,6 +688,8 @@ Blender state → LED messages to the controller.
   `PLAY`, `PAUSE`, `REC` (CC 25–29); `usb_product` SMC-PAD (fix 0000fc). `notes` keep the
   findings, `unverified` what was not tried, and `sysex` the settings messages
   (colours, knob mode, bank, transpose); `Profile` ignores the last two.
+  `layout` (epic direction, task 5): Pads (4 × 4, PAD 1–4 on top — the device's
+  order is to be confirmed — a `pads` section), Knobs beside, Buttons.
   The knobs arrive absolute until mode 3 is written to the device.
 - `devices/m_vave_smc_mixer.json` — M-VAVE SMC-Mixer profile (the plan's
   VAVE6412; multi-device task 5, probed over USB 2026-12-03; logs in
@@ -883,7 +895,8 @@ Blender state → LED messages to the controller.
     ports and the 2026-12-06 clash);
   - `test_profile.py`, `test_leds.py`, `test_engine.py`, `test_layers.py`
     `test_surface_view.py` (tasks 10, 13: labels, looks, values, deck
-    sections following the layers, free and scale controls) and
+    sections following the layers, free and scale controls; direction task 5:
+    the SMC-PAD's pad cells) and
     `test_arduino.py` (multi-device task 1: the Arduino's profile on the
     probe's messages, debounce on a real bounce, accumulate, long press) and
     `test_smc_pad.py` (multi-device task 4: its profile on probed messages) and
@@ -906,7 +919,8 @@ Blender state → LED messages to the controller.
     preparation, cuts from the SMC-PAD's pin and by name, an unbound marker
     rebound, delete armed / disarmed, steps, jogs, start / end here, the loop
     following the shot, the crossfader's cut (task 3), the cut monitor's camera
-    line (task 4), labels.
+    line (task 4), labels. `blender_smoke.py` also checks the SMC-PAD window's
+    pad 1 cell and status (direction task 5).
   - `test_blender_smoke.py` runs `blender_smoke.py` inside the pinned
     Blender 5.2.2 on G: (skipped if absent; `CONTROL_SURFACE_BLENDER`
     overrides the path). The smoke test:
