@@ -1,6 +1,6 @@
 ## 1. Shots: markers bound to cameras
 
-- **Status:** planned (2026-12-06).
+- **Status:** done (2026-12-06, add-on 0.1.71).
 - **Depends on:** nothing new (Blender 5.2.2 timeline markers).
 - **Contract:**
   - In: `../design-2026-12-06.md` §2: a shot = a timeline marker bound to a
@@ -23,3 +23,13 @@
 - **Tests:** pytest on `shots.py` with fake markers (order, current shot at the
   edges, start/end clamped by neighbours, cut on an existing marker, loop
   range); headless Blender smoke test of the commands.
+- **As built:** the pure rules in `control_surface/shots.py`; the Blender
+  commands in a new module `control_surface/cutting.py` (not in
+  `blender_glue.py`, which only merges `cutting.ACTIONS` / `STATES` / `LABELS`,
+  calls `cutting.follow()` from its timer and `cutting.on_event` from its own).
+  `cut_here` with no camera uses the camera in preparation
+  (`cutting.preview_camera`, task 3's rule), so task 2's key 3 works alone.
+  Also `play_toggle`, `frame_jog` and `shot_jog` for deck D, and the states
+  `shot`, `shot_range`, `on_air`, `preview_camera`, `shot_loop`, `cut_armed`.
+  Tests: `tests/test_shots.py`, `tests/blender_smoke_direction.py`.
+

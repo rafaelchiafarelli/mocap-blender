@@ -433,6 +433,34 @@ Blender state → LED messages to the controller.
   it in step with `mappings/m_vave_smc_pad.json`. Excluded from the zip.
 - `mappings/m_vave_smc_pad.json` — the rules (Rafael changes them while
   modeling) and no bindings yet (task 18).
+- `shots.py` (epic direction, task 1; pure) — shots = timeline markers bound to a
+  camera (`(frame, camera name)` pairs): `build(markers, start, end)` → `Shot(index,
+  start, end, camera, marker)` (shot 1 starts at the scene start or its marker if
+  earlier, as Blender shows the first marker's camera before it; each runs to the frame
+  before the next marker, the last to the scene end; one marker per frame counts),
+  `index_at`, `step` (the neighbour's start), `start_here` / `end_here` (the marker
+  moves allowed between the neighbours; the last shot's end is the scene end),
+  `loop_range`, `label` ("3 / 12"), and `Pulses(per)` (platter pulses → steps, the rest
+  kept, reset on a change of direction).
+- `cutting.py` (epic direction, task 1) — the cutting desk's actions and states on
+  Blender's timeline, merged into `blender_glue.ACTIONS` / `STATES` / `ACTION_LABELS`
+  (`cutting.ACTIONS` …): `frame_jog(pulses)` (`FRAME_PULSES` 4 a frame, stops the
+  playback), `shot_jog(pulses)` (~14 a shot), `shot_step(delta)`, `shot_start_go()`,
+  `play_toggle()` (`screen.animation_play`, or `_stop_playback` while playing),
+  `shot_start_here()`, `shot_end_here()`, `cut_here(camera="")` (a marker bound to the
+  camera — empty: `preview_camera()` — at the current frame; a marker already there is
+  rebound, named after the camera if it was unbound; also sets `scene.camera`),
+  `cut_delete_arm()` / `cut_delete_confirm()` (the marker that starts the current shot;
+  armed `ARMED_S` 5 s, any other key disarms through `on_event`, called from
+  `blender_glue.on_event`), `shot_loop_toggle()` (the scene's preview range = the
+  current shot) and `follow()` (from `blender_glue._timer` and after every command: the
+  range stays on the shot the frame is in; turning the preview range off elsewhere
+  turns the loop off). Every change of the markers or range pushes one undo step
+  (`ed.undo_push`). `preview_camera()`: the one camera among the SMC-PAD's pins
+  (`targets.pinned("m_vave_smc_pad")`), read from the .blend, not from the device
+  (decision D3); `on_air_camera()`: the current shot's camera, else `scene.camera`.
+  States `shot_loop`, `cut_armed`, `shot`, `shot_range`, `on_air`, `preview_camera`
+  (a name or NONE).
 - `knob_select.py` — `pick(n, anchor, value)`: the object index for a
   centre-tap knob's position, proportional (the travel is split evenly over
   the objects; the ends land on the last/first). Pure.
@@ -820,12 +848,19 @@ Blender state → LED messages to the controller.
     `test_smc_pad_state.py` (task 17: a fake SMC-PAD) and
     `test_smc_mixer.py` (task 5: its profile on probed messages) and
     `test_pads.py` (task 7: rules, gestures, looks; `fake_smc_pad.py` is the
-    device, also used by the smoke test) are
+    device, also used by the smoke test) and `test_shots.py` (epic direction,
+    task 1: shots from markers, steps, start / end, loop, pulses) are
     pure, with fakes; `test_oswindow.py` checks `outside_click` and the
     no-ops off Windows; `test_tour.py` the vertex walk (skipped without
     numpy); `test_grid_sizes.py` the S2 VOL size choice.
   - `data/modes_cue_leds.json` — test mapping: mode bindings plus mode LEDs
     on CUE A–D, so the LED path is tested.
+  - `blender_smoke_direction.py` (epic direction, task 1; run by
+    `test_blender_smoke.py::test_cutting_desk_in_blender`): the cutting desk's
+    actions on a scene with three cameras — no cut without a camera in
+    preparation, cuts from the SMC-PAD's pin and by name, an unbound marker
+    rebound, delete armed / disarmed, steps, jogs, start / end here, the loop
+    following the shot, labels.
   - `test_blender_smoke.py` runs `blender_smoke.py` inside the pinned
     Blender 5.2.2 on G: (skipped if absent; `CONTROL_SURFACE_BLENDER`
     overrides the path). The smoke test:

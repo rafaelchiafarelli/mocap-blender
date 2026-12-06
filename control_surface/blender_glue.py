@@ -15,7 +15,7 @@ from pathlib import Path
 import bpy
 from mathutils import Matrix, Vector
 
-from . import add_config, add_menu, adjust, grab, grid_sizes, knob_select, menu_window, pad_objects, pads, props_menu, smc_pad, snap, surface_windows, targets, tour, trace
+from . import add_config, add_menu, adjust, cutting, grab, grid_sizes, knob_select, menu_window, pad_objects, pads, props_menu, smc_pad, snap, surface_windows, targets, tour, trace
 
 grab.END_TOOLS_HOOKS.append(adjust.end)
 from .engine import Engine, Mapping
@@ -129,6 +129,7 @@ STATES = {
     "marker": lambda: _marker_here(),
     "grid": lambda: grid_sizes.label(grid_size()),
 }
+STATES.update(cutting.STATES)  # shots, loop, cameras (epic direction)
 
 
 def read_state(name):
@@ -574,6 +575,7 @@ def on_event(cid, event):
     if (_delete_armed is not None and event == "press" and not cid.startswith("OUT ")
             and not cid.endswith(" touch")):
         _delete_disarm()
+    cutting.on_event(cid, event)  # any other key disarms deck D's cut delete (epic direction)
 
 
 def _delete_disarm():
@@ -1022,6 +1024,7 @@ ACTIONS = {
     "keyframe_step": keyframe_step,
     "easing_cycle": easing_cycle, "undo": undo, "redo": redo,
 }
+ACTIONS.update(cutting.ACTIONS)  # the cutting desk (epic direction)
 
 
 def _redraw():
@@ -1384,6 +1387,7 @@ ACTION_LABELS = {
     "second_step": "1 second", "marker_add": "Add marker", "marker_step": "Marker",
     "interpolation_cycle": "Interpolation", "keyframe_step": lambda a: "Next key" if a.get("next") else "Previous key",
 }
+ACTION_LABELS.update(cutting.LABELS)
 
 
 def binding_label(b):
@@ -1437,6 +1441,10 @@ def _timer():
             s.tick()
         except Exception as e:  # keep Blender and the other devices alive; show it in the panel
             s.status = f"Error: {e}"
+    try:
+        cutting.follow()  # the shot loop stays on the shot the frame is in
+    except Exception as e:
+        print(f"control_surface: shot loop: {e}")
     try:
         surface_windows.refresh()  # the overlay / windows content, built here, not while drawing
     except Exception as e:
