@@ -1,4 +1,4 @@
-# SMC-PAD no Blender — regras em vigor (add-on control_surface 0.1.70)
+# SMC-PAD no Blender — regras em vigor (add-on control_surface 0.1.71)
 
 As regras ficam em `mappings/m_vave_smc_pad.json`, na parte `pads`. Mude lá e faça
 Disconnect e Connect. Uma regra errada dá um erro claro ao conectar.
