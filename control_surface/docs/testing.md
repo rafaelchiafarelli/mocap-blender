@@ -16,7 +16,7 @@ From the `mocap-blender` root: `pytest -q` (296 tests + 1 skipped without numpy,
 | `tests/test_oswindow.py` | `outside_click` and the no-ops off Windows |
 | `tests/test_grid_sizes.py` | the S2 VOL grid size choice: ends, every size reachable, hysteresis, labels |
 | `tests/test_tour.py` | the vertex walk of the deck A vertex pick (needs numpy: skipped in WSL, the same checks run in the smoke test) |
-| `tests/test_shots.py` | shots from camera markers: order, edges, steps, start / end here, loop range, platter pulses (epic direction, task 1) |
+| `tests/test_shots.py` | shots from camera markers: order, edges, steps, start / end here, loop range, platter pulses, crossfader crossing (epic direction, tasks 1, 3) |
 | `tests/test_blender_smoke.py` | runs `tests/blender_smoke.py` inside the pinned Blender 5.2.2 (`-b`, skipped if G: is not mounted): registers the add-on, round trip with fake ports, unregister releases the ports, WinMM port listing; and `tests/blender_smoke_direction.py`: the cutting desk on a scene with three cameras (epic direction) |
 
 A new binding or indicator gets a test in `test_engine.py` that presses the

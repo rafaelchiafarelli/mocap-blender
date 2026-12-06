@@ -114,3 +114,22 @@ class Pulses:
         n = int(self.rest / self.per)
         self.rest -= n * self.per
         return n
+
+
+class Crossfade:
+    """The crossfader as a cut: the fader's travel is two sides with a dead band in the
+    middle (`low` < value < `high` belongs to neither), so jitter at rest never cuts.
+    `feed(value)` is True when the fader passed from one side to the other. The first
+    position seen only tells the side (the device sends nothing until it moves)."""
+
+    def __init__(self, low=54, high=74):
+        self.low, self.high = low, high
+        self.side = None
+
+    def feed(self, value):
+        side = "A" if value <= self.low else "B" if value >= self.high else None
+        if side is None:
+            return False
+        crossed = self.side is not None and side != self.side
+        self.side = side
+        return crossed

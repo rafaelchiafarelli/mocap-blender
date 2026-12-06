@@ -1,6 +1,6 @@
 ## 3. Crossfader cut and the camera in preparation
 
-- **Status:** planned (2026-12-06).
+- **Status:** done in code (2026-12-06, add-on 0.1.73); hardware run with the rest of the epic.
 - **Depends on:** task 1; multi-device tasks 6 (pins) and 7 (SMC-PAD target).
 - **Contract:**
   - In: `../design-2026-12-06.md` §3: the camera in preparation is the
@@ -18,3 +18,10 @@
     cut), version bump.
 - **Tests:** pytest: crossing detection with hysteresis and jitter, no camera
   → no cut, the cut uses the pinned camera. Hardware: Rafael's run.
+- **As built:** `shots.Crossfade` (dead band 54–74), `cutting.crossfade`
+  (`preview_camera` itself came with task 1), binding `CROSSFADER` `value` →
+  `crossfade` in `mappings/blender_modes.json`. A cut to the camera already on
+  air is refused with a message, as is a cut without a camera in
+  preparation. Tests: `tests/test_shots.py`, `tests/test_engine.py`, the
+  direction smoke test.
+

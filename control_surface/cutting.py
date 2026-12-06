@@ -23,6 +23,7 @@ ARM_KEY = "4 R/D"              # the control that arms and confirms it
 
 _frames = shots.Pulses(FRAME_PULSES)
 _shot_pulses = shots.Pulses(SHOT_PULSES)
+_xfade = shots.Crossfade()     # the crossfader's side (task 3)
 _loop = False                  # the shot loop is on (the scene's preview range follows it)
 _armed_until = 0.0
 
@@ -179,6 +180,20 @@ def cut_here(camera=""):
     return {"FINISHED"}
 
 
+def crossfade(value):
+    """CROSSFADER (task 3): passing the middle cuts to the camera in preparation at the
+    current frame; it then is on air (and stays the SMC-PAD's target until another
+    camera is tapped)."""
+    if not _xfade.feed(value):
+        return {"FINISHED"}
+    cam = preview_camera()
+    if cam is None:
+        raise RuntimeError("crossfader: no camera in preparation (tap a camera on the SMC-PAD, bank 2)")
+    if cam == on_air_camera():
+        raise RuntimeError(f"crossfader: {cam.name} is already on air")
+    return cut_here(cam.name)
+
+
 def cut_armed():
     return time.monotonic() < _armed_until
 
@@ -301,13 +316,13 @@ ACTIONS = {
     "frame_jog": frame_jog, "shot_jog": shot_jog, "shot_step": shot_step,
     "shot_start_go": shot_start_go, "play_toggle": play_toggle,
     "shot_start_here": shot_start_here, "shot_end_here": shot_end_here,
-    "cut_here": cut_here, "cut_delete_arm": cut_delete_arm, "cut_delete_confirm": cut_delete_confirm,
+    "cut_here": cut_here, "crossfade": crossfade, "cut_delete_arm": cut_delete_arm, "cut_delete_confirm": cut_delete_confirm,
     "shot_loop_toggle": shot_loop_toggle,
 }
 
 LABELS = {
     "frame_jog": "Frame", "shot_jog": "Shot", "shot_step": lambda a: "Next shot" if a.get("delta", 0) > 0 else "Previous shot",
     "shot_start_go": "Shot start", "play_toggle": "Play / pause", "shot_start_here": "Shot starts here",
-    "shot_end_here": "Shot ends here", "cut_here": "Cut here", "cut_delete_arm": "Delete cut (2×)",
+    "shot_end_here": "Shot ends here", "cut_here": "Cut here", "crossfade": "Cut (crossfader)", "cut_delete_arm": "Delete cut (2×)",
     "cut_delete_confirm": "Delete cut!", "shot_loop_toggle": "Shot loop",
 }

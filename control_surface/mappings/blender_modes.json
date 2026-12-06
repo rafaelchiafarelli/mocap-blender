@@ -1426,6 +1426,11 @@
    "control": "4 R/D",
    "event": "press",
    "action": "cut_delete_arm"
+  },
+  {
+   "control": "CROSSFADER",
+   "event": "value",
+   "action": "crossfade"
   }
  ],
  "indicators": [
