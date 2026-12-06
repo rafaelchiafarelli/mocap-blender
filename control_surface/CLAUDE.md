@@ -317,7 +317,8 @@ Blender state → LED messages to the controller.
   off Windows): `process_windows()` (visible top-level windows of this
   process; the new 4-Mix window is the one added by `area_dupli`),
   `foreground()` / `foreground_any()`, `rect()`, `place()` (client size,
-  frame added, `HWND_TOPMOST`, no activation), `topmost()`, `focus()` (`SetForegroundWindow`; refused by
+  frame added, `HWND_TOPMOST` — `on_top=False`: `HWND_NOTOPMOST`, the cut
+  monitor — no activation), `topmost()`, `focus()` (`SetForegroundWindow`; refused by
   Windows when Blender is not the foreground program), `mouse_down()`
   (`GetAsyncKeyState` of the three buttons, held or pressed since the last
   call, so a quick click between two checks counts), `cursor()`, and the
@@ -467,6 +468,31 @@ Blender state → LED messages to the controller.
   States `shot_loop`, `cut_armed`, `shot`, `shot_range`, `on_air`, `preview_camera`
   (a name or NONE), `preview_ready`, `at_shot_start` (task 2's LEDs).
   `play_toggle()` runs `screen.animation_play`, which toggles.
+- `monitor_view.py` (epic direction, task 4; pure) — what the cut monitor shows:
+  `strip(shots, start, end, frame, width, loop)` (blocks as long as the shots over the
+  scene's range widened to the shots, `MIN_BLOCK` 2 px, the current shot `on_air`, and
+  `loop` while the loop is on; the playhead's x), `camera_line(name, lens, fstop,
+  focus, ortho)`, `thirds(rect)`, `frame_rect(points)` (None if a corner is behind).
+- `cut_monitor.py` (epic direction, task 4) — the **cut monitor** window, opened from
+  the panel (`control_surface.cut_monitor`, `CLASSES`): `open_monitor()` copies the
+  main window's 3D View (`screen.area_dupli`, screen `SCREEN_NAME`); the first `_tick`
+  places it (`oswindow.place(on_top=False)`; size `SIZE` or the position saved in
+  `control_surface_cut_monitor.json` in Blender's config folder) and `_split`s it with
+  `screen.area_split` (a strip below — the smaller area, made an empty Text Editor —
+  and two 3D Views above, ordered by x: `_areas` air / prep / strip by
+  `as_pointer()`); `_setup_view` turns on the local camera, camera view, and hides
+  headers, toolbar, gizmos, floor, axes, cursor, text. Every `REDRAW_S` (0.1 s) `_tick`
+  locks the left view to `cutting.on_air_camera()` and the right one to
+  `cutting.preview_camera()`, runs `view3d.view_center_camera` when a view's camera
+  changes, and prepares `_data`: per view the title (ON AIR red / IN PREPARATION
+  green), `_camera_info` (lens, f-stop and focus distance when depth of field is on)
+  and the camera frame on screen (`view_frame` corners through
+  `location_3d_to_region_2d`); the strip from `monitor_view.strip` with a head line
+  (frame, shot, range, loop). The draw handlers only paint `_data`: `_draw_view`
+  (`SpaceView3D` POST_PIXEL, only on that screen: frame border, thirds, title bar;
+  without a camera in preparation a note) and `_draw_strip` (`SpaceTextEditor`
+  POST_PIXEL: blocks, the on-air one outlined red, the loop's orange, the playhead).
+  `close()` saves the position; `unregister()` closes it and removes the handlers.
 - `knob_select.py` — `pick(n, anchor, value)`: the object index for a
   centre-tap knob's position, proportional (the travel is split evenly over
   the objects; the ends land on the last/first). Pure.
@@ -866,7 +892,9 @@ Blender state → LED messages to the controller.
     `test_smc_mixer.py` (task 5: its profile on probed messages) and
     `test_pads.py` (task 7: rules, gestures, looks; `fake_smc_pad.py` is the
     device, also used by the smoke test) and `test_shots.py` (epic direction,
-    task 1: shots from markers, steps, start / end, loop, pulses) are
+    task 1: shots from markers, steps, start / end, loop, pulses; task 3: the
+    crossfader's crossing) and `test_monitor_view.py` (task 4: the strip,
+    camera line, thirds) are
     pure, with fakes; `test_oswindow.py` checks `outside_click` and the
     no-ops off Windows; `test_tour.py` the vertex walk (skipped without
     numpy); `test_grid_sizes.py` the S2 VOL size choice.
@@ -877,7 +905,8 @@ Blender state → LED messages to the controller.
     actions on a scene with three cameras — no cut without a camera in
     preparation, cuts from the SMC-PAD's pin and by name, an unbound marker
     rebound, delete armed / disarmed, steps, jogs, start / end here, the loop
-    following the shot, labels.
+    following the shot, the crossfader's cut (task 3), the cut monitor's camera
+    line (task 4), labels.
   - `test_blender_smoke.py` runs `blender_smoke.py` inside the pinned
     Blender 5.2.2 on G: (skipped if absent; `CONTROL_SURFACE_BLENDER`
     overrides the path). The smoke test:

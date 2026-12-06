@@ -144,6 +144,14 @@ try:
 except RuntimeError as e:
     assert "no camera in preparation" in str(e)
 
+# the cut monitor's labels (task 4; the window itself needs a windowed Blender)
+from control_surface import cut_monitor  # noqa: E402
+c1.data.dof.use_dof = True
+c1.data.dof.focus_distance = 3.2
+c1.data.dof.aperture_fstop = 2.8
+assert cut_monitor._camera_info(c1, sc) == "CAM_01 · 50 mm · f/2.8 · focus 3.2 m", cut_monitor._camera_info(c1, sc)
+assert not cut_monitor.is_open()
+
 # labels for the windows
 assert blender_glue.binding_label({"action": "shot_step", "args": {"delta": 1}}) == "Next shot"
 assert blender_glue.binding_label({"action": "cut_here"}) == "Cut here"

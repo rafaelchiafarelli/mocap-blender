@@ -1,6 +1,6 @@
 # control_surface — software specification
 
-State: version 0.1.73, 2026-12-06. This page describes what the add-on does
+State: version 0.1.74, 2026-12-06. This page describes what the add-on does
 and how it is built. What each button does today, in one table, is in
 [`../README.md`](../README.md) and, in Portuguese, in
 [`../acoes-4mix.md`](../acoes-4mix.md). The file-by-file as-built notes are in
@@ -475,7 +475,14 @@ previous / next shot, 3 cuts here to the camera in preparation, 4 twice deletes 
 that starts the shot. The crossfader cuts like 3 when it passes the middle (task 3:
 a dead band of 54–74 is no side, so jitter never cuts; the first value only tells the
 side). The camera in preparation is the one camera among the SMC-PAD's pins, read from
-the .blend (decision D3); a cut to the camera already on air is refused. Every change pushes one undo step.
+the .blend (decision D3); a cut to the camera already on air is refused.
+
+The **cut monitor** (task 4, panel button) is a separate Blender window: two 3D Views in
+camera view, locked with the local camera to the camera on air (left, red) and the camera
+in preparation (right, green), with the camera frame, rule-of-thirds lines and a title
+bar (camera, lens, f-stop, focus); below, a strip with one block per shot, the playhead
+and the loop. Built from a copy of the main 3D View, split with `screen.area_split`, not
+on top of other programs, position remembered. Display only. Every change pushes one undo step.
 
 ### 9.8 Overlay and device windows (multi-device tasks 10, 13)
 

@@ -1,4 +1,4 @@
-# DJ-Tech 4-Mix no Blender — ações (add-on control_surface 0.1.73)
+# DJ-Tech 4-Mix no Blender — ações (add-on control_surface 0.1.74)
 
 Atualizado em 2026-11-29 (Arduino, painel e telas). "Object" e "Edit" indicam o modo do Blender em que a
 ação funciona; "—" = sem efeito nesse modo.
@@ -175,4 +175,5 @@ Adicionado em 2026-11-29 (multi-device, tarefas 2, 6, 10 e 13).
 | P2 | Caixa de cada controlador: **Connect** / ✕ | conecta ou desconecta só aquele; os outros continuam funcionando |
 | P3 | Caixa: botão do alfinete (**Pin selection**) | fixa os objetos selecionados naquele controlador: ele passa a agir neles, qualquer que seja a seleção (ex.: o Arduino põe chave no personagem enquanto você seleciona outra coisa); a seleção e o modo não mudam. Mostra "acts on: …"; o ✕ ao lado solta e ele volta a seguir a seleção. Fica salvo no .blend; objeto apagado aparece como aviso |
 | P4 | Painel: **Overlay in the 3D View** | liga/desliga as linhas de status no canto inferior direito da 3D View, uma por controlador (modo, decks, snap, grade, passo; no Arduino: quadro, play, shading, interpolação; e "acts on" quando há objetos fixados) |
+| P4b | Painel: **Cut monitor** | abre/fecha o **monitor de corte** (0.1.74): uma janela com duas vistas de câmera lado a lado — à esquerda a câmera **no ar** (borda vermelha), à direita a câmera **em preparo** do SMC-PAD (borda verde) — com o quadro da câmera, linhas de terços e uma barra com câmera, lente, f-stop e foco; embaixo, uma faixa com os planos (o do ar com borda vermelha, o loop em laranja) e a agulha. Só mostra; segue qualquer mudança. A posição é lembrada e ela não fica por cima dos outros programas |
 | P5 | Caixa: botão de janela | abre/fecha a janela flutuante daquele controlador, desenhada como o aparelho: cada controle com o que faz agora (segue modo, menus e troca de deck), o rótulo com SHIFT em dourado, e a luz — laranja = aceso, borda laranja piscando = piscando, cinza = com função, apagado = livre. Fica por cima dos outros programas; a posição é lembrada. Fecha sozinha ao desconectar |
