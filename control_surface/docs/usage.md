@@ -110,7 +110,8 @@ closes the menus like SYNC; moving the mouse away or Alt+Tab does not.
 
 | Symptom | Likely cause |
 |---|---|
-| "not found" on Connect | the 4-Mix is not plugged in, or its port name changed (`port_name_contains` in the profile) |
+| "not found" on Connect | the device is not plugged in, or its port name changed (`port_name_contains` in the profile) |
+| "no port of the USB device …" on Connect | a port has the name but belongs to another USB device (the SMC-PAD and the SMC-Mixer look alike to Windows); the message lists each port and its USB device |
 | "port in use" | another program holds the port (VirtualDJ, a probe script) on the old Windows MIDI stack |
 | Nothing happens, panel says Standby | another Blender owns the controller: click this Blender's window |
 | A knob does nothing after Connect | centre-tap knobs (FILTER, EQ) wait until they pass their centre |

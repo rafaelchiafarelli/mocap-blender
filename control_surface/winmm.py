@@ -120,11 +120,12 @@ def list_ports():
     return ins, outs
 
 
-def find_port(names, contains):
-    """Index of the first name containing `contains` (case-insensitive), or None."""
+def find_port(names, contains, accept=None):
+    """Index of the first name containing `contains` (case-insensitive) that
+    `accept(name)` also takes (when given), or None."""
     needle = contains.lower()
     for i, n in enumerate(names):
-        if needle in n.lower():
+        if needle in n.lower() and (accept is None or accept(n)):
             return i
     return None
 

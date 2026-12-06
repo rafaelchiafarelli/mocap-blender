@@ -1,6 +1,7 @@
 {
  "device": "M-VAVE SMC-PAD",
  "port_name_contains": "SMC-PAD",
+ "usb_product": "SMC-PAD",
  "source": "Probed over USB 2026-12-01 to 2026-12-03 with tools/probe_echo.py, a USB capture of the vendor's Midi Suite and a SysEx reader, logs and scripts in G:\\mocap-studio-downloads\\review\\2026-12-01, 2026-12-02 and 2026-12-03 (not committed). USB 4353:4B4D.",
  "notes": [
   "16 pads, 8 endless knobs, 10 buttons (Rafael): BT, PAD BANK, KNOB BANK, LEFT, RIGHT, PLAY, PAUSE, REC, SHIFT, NOTE REPEAT. Only LEFT to REC send (CC 25-29, channel 1, 127 press / 0 release), each tied to its name by one ordered run. The other five act inside the device.",
