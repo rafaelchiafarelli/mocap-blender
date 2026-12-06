@@ -71,7 +71,11 @@ CHECK_TIMEOUT=900 ./run.sh check_all_add_items.py   # ~4 min: every Add menu ite
   states hold, sends the control's bytes and records which binding fired
   and `last_error`. Result `all_bindings.md`: OK / error / not reached /
   another binding fired / nothing fired. A new `when` state needs a recipe
-  in `RECIPES` (and its place in `ORDER`).
+  in `RECIPES` (and its place in `ORDER`). The cutting desk (epic direction):
+  every reset clears the markers, the SMC-PAD's pin and the shot loop, and
+  for deck D and the crossfader `_cut_scene` makes one shot of the scene
+  camera from frame 1, pinned as the camera in preparation, at frame 20, so
+  each command does its work instead of refusing (150 of 150 OK, 2026-12-06).
 - `check_all_add_items.py`: every Add menu item through the real deck A
   path (the 4-Mix window closes as the item is added), its settings opened,
   the settings checked against the values the object was built with, the

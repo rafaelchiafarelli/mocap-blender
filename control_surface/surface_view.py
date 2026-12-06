@@ -162,16 +162,22 @@ def apply_pads(sections, pad_of):
     return sections
 
 
-def head_lines(device, status, acts_on, standby=False, per_line=6):
-    """The window header (epic direction, task 7): the device and its status, at most
-    `per_line` items a line, then what it acts on (pinned objects or "selection")."""
+def head_lines(device, status, acts_on, standby=False, per_line=6, max_chars=None):
+    """The window header (epic direction, task 7): the device and its status, then what
+    it acts on (pinned objects or "selection"); a new line after `per_line` items or
+    before a line would pass `max_chars` (the window's width; an item is never split)."""
     items = [f"{t}: {v}" for t, v in status] + [f"acts on: {acts_on}"]
     if standby:
         items.append("(standby)")
-    lines = []
-    for i in range(0, len(items), per_line):
-        lines.append("   ".join(items[i:i + per_line]))
-    lines[0] = f"{device}   " + lines[0]
+    lines, cur, n = [], device, 0
+    for it in items:
+        if n and (n >= per_line or (max_chars and len(cur) + 3 + len(it) > max_chars)):
+            lines.append(cur)
+            cur, n = it, 0
+        else:
+            cur += "   " + it
+        n += 1
+    lines.append(cur)
     return lines
 
 

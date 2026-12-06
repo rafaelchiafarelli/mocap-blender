@@ -32,6 +32,7 @@ BLINK_MS = 400                        # one blink period in the windows
 CELL_W, LINE_H, PAD = 104, 14, 5      # px at ui_scale 1
 GAP = 14                              # between sections side by side
 TITLE_H, HEADER_H = 20, 22
+HEAD_CHAR_W = 8                        # px a character of the 12 px header text, generous: the header wraps by it
 COLORS = {  # from the claude.ai mockups (multi-device/mockups)
     "bg": (0.114, 0.114, 0.114, 1.0), "header": (0.169, 0.169, 0.169, 1.0),
     "on": (0.91, 0.588, 0.235, 1.0), "on_text": (0.114, 0.114, 0.114, 1.0),
@@ -121,7 +122,8 @@ def refresh(force=False):
                 status = _pad_status(session) + status
             pins = targets.pinned(session.engine.mapping.device)
             head = head_lines(session.device, status, ", ".join(o.name for o in pins) if pins else "selection",
-                              not session.engine.active)
+                              not session.engine.active,
+                              max_chars=int((layout_size(sections)[0] - 2 * PAD) / HEAD_CHAR_W))
             _views[key] = {"device": session.device, "head": head, "sections": sections}
         except Exception as e:
             _views[key] = {"device": session.device, "head": [f"{session.device}: {e}"], "sections": []}

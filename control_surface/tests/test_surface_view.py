@@ -97,6 +97,9 @@ def test_head_lines_wrap_the_status_and_say_what_the_device_acts_on():
     assert lines == ["DJ-Tech 4-Mix   t0: 0   t1: 1   t2: 2   t3: 3   t4: 4   t5: 5",
                      "t6: 6   acts on: selection"]
     assert head_lines("Arduino", [], "Cube", standby=True) == ["Arduino   acts on: Cube   (standby)"]
+    # a narrow window wraps by width, never splitting an item
+    narrow = head_lines("Arduino Micro", [("frame", "20"), ("interpolation", "Constant")], "Cube", max_chars=30)
+    assert narrow == ["Arduino Micro   frame: 20", "interpolation: Constant", "acts on: Cube"]
 
 
 def test_4mix_status_has_the_cutting_desk_and_the_mixer_the_crossfader():

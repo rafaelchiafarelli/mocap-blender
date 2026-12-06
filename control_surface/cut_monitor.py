@@ -158,12 +158,20 @@ def _split(win):
     for name in ("show_region_header", "show_region_footer", "show_region_ui"):
         if hasattr(space, name):
             setattr(space, name, False)
-    views = sorted((a for a in screen.areas if a.type == "VIEW_3D"), key=lambda a: a.x)
+    views = [a for a in screen.areas if a.type == "VIEW_3D"]
     if len(views) != 2:
         raise RuntimeError(f"cut monitor: expected 2 views after the split, found {len(views)}")
     for a in views:
         _setup_view(a)
-    _areas.update(air=views[0].as_pointer(), prep=views[1].as_pointer(), strip=strip.as_pointer())
+    _areas["strip"] = strip.as_pointer()
+
+
+def _sides(win):
+    """Left = on air, right = in preparation. Called a tick after the split: right after
+    `area_split` both views still report the same `x` (Blender lays them out on the next
+    redraw), so sorting then put them either way round."""
+    views = sorted((a for a in win.screen.areas if a.type == "VIEW_3D"), key=lambda a: a.x)
+    _areas.update(air=views[0].as_pointer(), prep=views[1].as_pointer())
 
 
 def _setup_view(area):
@@ -222,6 +230,8 @@ def _tick():
             _split(win)
             _stage = 1
             return REDRAW_S  # let Blender lay the new areas out before fitting
+        if _stage == 1:
+            _sides(win)
         sc = bpy.context.scene
         cams = {"air": cutting.on_air_camera(sc), "prep": cutting.preview_camera()}
         for key, cam in cams.items():

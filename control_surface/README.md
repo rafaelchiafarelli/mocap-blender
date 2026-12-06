@@ -3,7 +3,7 @@
 The DJ-Tech 4-Mix as an extension of Blender's interface: its controls run
 Blender commands, its LEDs show Blender's state. The add-on code is described
 file by file in [`CLAUDE.md`](CLAUDE.md); this page is the quick start for the
-next change. State on 2026-12-06: version 0.1.77 in the code, branch `direction` (epic direction: deck D of the 4-Mix is the cutting desk — shots as camera markers, cut, start / end, loop, crossfader cut — plus the cut monitor window, the SMC-PAD and SMC-Mixer windows and the status lines; not yet tested by hand); before, 0.1.70 (the SMC-PAD: state and pads; 0.1.70 = 0.1.69 + fix 0000fc, ports chosen by USB device); before, 0.1.66 (the Arduino Micro's mapping of 2026-11-29; installed in the opensew Blender on G:), before: 0.1.61 installed in the portable
+next change. State on 2026-12-06: version 0.1.78 in the code, branch `direction` (epic direction: deck D of the 4-Mix is the cutting desk — shots as camera markers, cut, start / end, loop, crossfader cut — plus the cut monitor window, the SMC-PAD and SMC-Mixer windows and the status lines; windowed checks pass, not yet tested on the devices); before, 0.1.70 (the SMC-PAD: state and pads; 0.1.70 = 0.1.69 + fix 0000fc, ports chosen by USB device); before, 0.1.66 (the Arduino Micro's mapping of 2026-11-29; installed in the opensew Blender on G:), before: 0.1.61 installed in the portable
 Blender on G:.
 
 ## Use it
