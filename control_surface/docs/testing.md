@@ -14,6 +14,7 @@ From the `mocap-blender` root: `pytest -q` (296 tests + 1 skipped without numpy,
 | `tests/test_layers.py` | deck and SHIFT layers |
 | `tests/test_knob_select.py` | the C FILTER object choice |
 | `tests/test_oswindow.py` | `outside_click` and the no-ops off Windows |
+| `tests/test_oswindow_nested.py` | fix 0000fd: a timer entered inside a Windows call skips and asks to run again (never None) |
 | `tests/test_grid_sizes.py` | the S2 VOL grid size choice: ends, every size reachable, hysteresis, labels |
 | `tests/test_tour.py` | the vertex walk of the deck A vertex pick (needs numpy: skipped in WSL, the same checks run in the smoke test) |
 | `tests/test_shots.py` | shots from camera markers: order, edges, steps, start / end here, loop range, platter pulses, crossfader crossing (epic direction, tasks 1, 3) |
@@ -106,7 +107,7 @@ Local View fix. The validation round takes another mapping:
 Run on 2026-11-29 in the opensew Blender (0.1.65 code + trace):
 `blender_modes` 137/137 OK, `arduino_micro` 13/13 OK; `check_multi_device.py`
 passed 10 of 11 runs (one crash in `BLI_timer_execute`, see `CLAUDE.md`
-gotchas); the smoke test passed. The opensew Blender is picked with
+gotchas; its cause found and fixed on 2026-12-06, fix 0000fd); the smoke test passed. The opensew Blender is picked with
 `CONTROL_SURFACE_BLENDER=…/5.2.2-opensew/blender-5.2.2-windows-x64/blender.exe`.
 
 ## 3. Hardware

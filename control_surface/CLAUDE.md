@@ -7,7 +7,7 @@ actions, and LEDs show Blender's state, whoever changed it. Plan:
 
 **Entry points:**
 - In Blender: the **DJ-Tech** tab in the 3D View sidebar (N panel), with
-  Connect / Disconnect (`blender_glue.py:1513`).
+  Connect / Disconnect (`blender_glue.py:1465`).
 - `register()` / `unregister()` in `__init__.py`.
 - Pure Python: `Profile.load` (`profile.py:98`), `Mapping.load`
   (`engine.py:74`), `Engine` (`engine.py:162`).
@@ -319,7 +319,12 @@ Blender state → LED messages to the controller.
   `foreground()` / `foreground_any()`, `rect()`, `place()` (client size,
   frame added, `HWND_TOPMOST` — `on_top=False`: `HWND_NOTOPMOST`, the cut
   monitor — no activation), `topmost()`, `focus()` (`SetForegroundWindow`; refused by
-  Windows when Blender is not the foreground program), `mouse_down()`
+  Windows when Blender is not the foreground program); `place` and `focus` run inside
+  `_os_call()`, and `not_nested` (fix 0000fd) wraps every add-on timer
+  (`glue._timer`, `glue._grid_note_check`, `surface_windows._tick`,
+  `cut_monitor._tick`, `menu_window._settle` / `_fit` / `_watch`): entered while
+  a Windows call is in progress it returns `NESTED_RETRY_S` (0.05 s) without
+  running, never None; `mouse_down()`
   (`GetAsyncKeyState` of the three buttons, held or pressed since the last
   call, so a quick click between two checks counts), `cursor()`, and the
   pure `outside_click(was_down, down, cursor, rect)`. Sets the user32
@@ -538,13 +543,13 @@ Blender state → LED messages to the controller.
   - Gotcha: `MidiOut.close()` waits up to 2 s for the thread; if the driver
     never lets go it leaves the port open rather than hang Blender.
 - `blender_glue.py` — the Blender side:
-  - **`Session`** (`blender_glue.py:1155`) loads mapping + profile, validates
+  - **`Session`** (`blender_glue.py:1167`) loads mapping + profile, validates
     the mapping against `STATES` and `ACTIONS`, finds and opens the ports by
     `port_name_contains` (and, with the profile's `usb_product`, only ports
     of that USB device: `usb_names`, fix 0000fc; otherwise "no port of the USB
     device …" with each candidate's device; `port_names` go to the debug log
     header and the trace's connect line), builds the `Engine`, and starts the intro unless
-    `intro=False` (`blender_glue.py:1236`). `key` = the mapping's file stem,
+    `intro=False` (`blender_glue.py:1247`). `key` = the mapping's file stem,
     `status` its panel text; `tick()` sets `_current` around `_tick()`. The
     engine gets `run_op` / `run_act`, which wrap `run_operator` /
     `run_action` in `targets.acting_on(device)` (task 6: a device with pins
@@ -571,11 +576,11 @@ Blender state → LED messages to the controller.
       (also `NONE` in camera view);
     - `orbit_selection`: Preferences → Navigation → Orbit Around
       Selection (`True`/`False`).
-  - **`ACTIONS`** (`blender_glue.py:972`):
-    - `camera_move(x, y, forward)` (`blender_glue.py:138`) moves the scene
+  - **`ACTIONS`** (`blender_glue.py:983`):
+    - `camera_move(x, y, forward)` (`blender_glue.py:139`) moves the scene
       camera in metres along its own right/up axes and its view direction (a
       dolly; the lens is not touched);
-    - `view_move(x, y)` (`blender_glue.py:149`) moves the first 3D View's
+    - `view_move(x, y)` (`blender_glue.py:150`) moves the first 3D View's
       centre in metres along the view's right/up (the same directions as
       `view_pan` PANRIGHT/PANUP);
     - `view_projection(type)` sets the first 3D View to `ORTHO`/`PERSP`
@@ -645,7 +650,7 @@ Blender state → LED messages to the controller.
     - `orbit_selection_toggle()` flips Orbit Around Selection. Actions, not
       `wm.context_set_enum`/`wm.context_toggle`: those return
       `{'CANCELLED'}` for non-undo data and would show as an error.
-  - **`run_operator()`** (`blender_glue.py:1055`) runs an operator with a
+  - **`run_operator()`** (`blender_glue.py:1067`) runs an operator with a
     3D View context override and the `call` execution context; `undo=True`
     passes bpy.ops' undo flag, with the window but no area in the context
     (task 52; a registered operator lays out Blender's Adjust Last Operation
@@ -668,7 +673,7 @@ Blender state → LED messages to the controller.
     clear (`control_surface.pin`, task 6) and the deleted pins, and also
     shows the layer states; "Overlay in the 3D View" (`control_surface.overlay`,
     task 10) above the boxes; the layer states
-    (`blender_glue.py:1646`), the scales in cm (`blender_glue.py:1665`) and
+    (`blender_glue.py:1666`), the scales in cm (`blender_glue.py:1684`) and
     the viewport grid.
 - `devices/dj_tech_4mix.json` — DJ-Tech 4-Mix profile: 170 controls
   (125 buttons, 30 absolute CCs, 9 relative controls, 4 lights, 2 meters),
@@ -921,7 +926,8 @@ Blender state → LED messages to the controller.
     crossfader's crossing) and `test_monitor_view.py` (task 4: the strip,
     camera line, thirds) are
     pure, with fakes; `test_oswindow.py` checks `outside_click` and the
-    no-ops off Windows; `test_tour.py` the vertex walk (skipped without
+    no-ops off Windows, `test_oswindow_nested.py` the nested-timer guard
+    (fix 0000fd); `test_tour.py` the vertex walk (skipped without
     numpy); `test_grid_sizes.py` the S2 VOL size choice.
   - `data/modes_cue_leds.json` — test mapping: mode bindings plus mode LEDs
     on CUE A–D, so the LED path is tested.
@@ -931,7 +937,8 @@ Blender state → LED messages to the controller.
     preparation, cuts from the SMC-PAD's pin and by name, an unbound marker
     rebound, delete armed / disarmed, steps, jogs, start / end here, the loop
     following the shot, the crossfader's cut (task 3), the cut monitor's camera
-    line (task 4), labels. `blender_smoke.py` also checks the SMC-PAD window's
+    line (task 4), labels, and every add-on timer skipping inside a Windows
+    call (fix 0000fd). `blender_smoke.py` also checks the SMC-PAD window's
     pad 1 cell and status (direction task 5).
   - `test_blender_smoke.py` runs `blender_smoke.py` inside the pinned
     Blender 5.2.2 on G: (skipped if absent; `CONTROL_SURFACE_BLENDER`
@@ -973,7 +980,7 @@ Blender state → LED messages to the controller.
 
 - **Threads:** WinMM calls `MidiIn`'s callback on its own thread. The callback
   only puts the message on a queue. `bpy` is touched only from the timer, on
-  the main thread (`blender_glue.py:1280`).
+  the main thread (`blender_glue.py:1292`).
 - **First match wins:** for one control event only one binding runs, so a
   binding with a `when` placed before one without acts as "if … otherwise"
   (e.g. CUE C: in Right view go Left, otherwise go Right).
@@ -1018,14 +1025,18 @@ Blender state → LED messages to the controller.
   0.1.62). Found with Rafael the same day: the overlay's draw handler (it read
   Blender's state while the 4-Mix window was being built); fixed in 0.1.65
   by building the overlay in the timer (`surface_windows.refresh`). The
-  faulthandler stays. **Not solved:** 0.1.65 crashed again for Rafael, now
+  faulthandler stays. 0.1.65 crashed again for Rafael, now
   with a Blender stack: `BLI_timer_execute` (Blender's loop over
   `bpy.app.timers`) reading 0xFFFFFFFFFFFFFFFF — the timer list changed
-  under the loop. Reproduced once in 11 runs of `check_multi_device.py`;
-  never in 30-press IN loops with fake or real ports, Rafael's prefs, file
-  and the panel open. 0.1.66 adds `trace.py` and drops the key scan from
-  the Arduino's overlay status (the only heavy work that ran with the
-  overlay on).
+  under the loop. Reproduced once in 11 runs of `check_multi_device.py`.
+  0.1.66 added `trace.py`; 0.1.78 crashed the same way (2026-12-06, deck B
+  IN) and its trace showed the cause: `menu_window._settle` entered **inside
+  its own** `oswindow.place` (`SetWindowPos` delivers Blender's window
+  messages, and Blender runs its timers again inside the running one); the
+  inner run returned None and freed the timer the outer loop still held.
+  Fixed by `oswindow.not_nested` (fix 0000fd, bug
+  `initiatives/bugs/epics/control-surface/tasks/3-timer-nested-in-windows-call-crash.md`);
+  a skipped run is written to the trace as `skip nested …`.
 - **Look-alike ports** (2026-12-06, fix 0000fc): the SMC-PAD and the
   SMC-Mixer are both USB 4353:4B4D (SINCO); Windows named both "SMC-PAD" and
   later "2 - SMC-PAD" / "3 - SMC-Mixer". The Mixer answers the SMC-PAD's
@@ -1035,7 +1046,7 @@ Blender state → LED messages to the controller.
   real PAD stayed untouched. Profiles of devices that look alike carry
   `usb_product`.
 - **Exclusive ports** (older Windows MIDI stack): a Windows MIDI port opens in one program at a time.
-  Disconnect (or disabling the add-on, `blender_glue.py:1681`) releases it.
+  Disconnect (or disabling the add-on, `blender_glue.py:1702`) releases it.
   While another program holds it, Connect reports "port in use".
 - **`bpy.ops` from the timer makes no undo step** and does not register the
   operator (no Adjust Last Operation panel) unless called with its undo

@@ -156,5 +156,13 @@ assert not cut_monitor.is_open()
 assert blender_glue.binding_label({"action": "shot_step", "args": {"delta": 1}}) == "Next shot"
 assert blender_glue.binding_label({"action": "cut_here"}) == "Cut here"
 
+# fix 0000fd: inside a Windows call every add-on timer skips and stays registered
+from control_surface import menu_window, oswindow, surface_windows  # noqa: E402
+with oswindow._os_call():
+    for f in (blender_glue._timer, blender_glue._grid_note_check, cut_monitor._tick, menu_window._settle,
+              menu_window._fit, menu_window._watch, surface_windows._tick):
+        assert f() == oswindow.NESTED_RETRY_S, f
+assert not oswindow.in_os_call()
+
 control_surface.unregister()
 print("DIRECTION SMOKE OK")

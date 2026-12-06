@@ -132,6 +132,7 @@ def _sidebar(win):
 
 
 @trace.traced("menu_window._settle")
+@oswindow.not_nested
 def _settle():
     """After the window first draws: pick the 4-Mix tab, then size, place and focus it."""
     global _settled
@@ -160,6 +161,7 @@ def _unit():
 
 
 @trace.traced("menu_window._fit")
+@oswindow.not_nested
 def _fit(first=False):
     """Client size: the sidebar's width, the level's rows high (capped); position kept,
     or the remembered one when the window has just opened."""
@@ -216,6 +218,7 @@ def _save_position():
 # --- Click outside = SYNC ----------------------------------------------------------
 
 @trace.traced("menu_window._watch")
+@oswindow.not_nested
 def _watch():
     """While the window is open: a click outside it (on Blender or on another program)
     closes the menus like SYNC. The keyboard focus is not watched: Blender moves it
