@@ -863,5 +863,376 @@
    ],
    "led": null
   }
+ },
+ "layout": {
+  "comment": "Epic direction, task 6: the SMC-Mixer window, laid out like the device: one column per channel (knob, the four keys, fader), then the bottom row in the order Rafael listed it.",
+  "sections": [
+   {
+    "title": "Channels 1-8: knob, keys, fader",
+    "cols": 8,
+    "cells": [
+     {
+      "name": "KNOB 1",
+      "controls": [
+       "KNOB 1"
+      ]
+     },
+     {
+      "name": "KNOB 2",
+      "controls": [
+       "KNOB 2"
+      ]
+     },
+     {
+      "name": "KNOB 3",
+      "controls": [
+       "KNOB 3"
+      ]
+     },
+     {
+      "name": "KNOB 4",
+      "controls": [
+       "KNOB 4"
+      ]
+     },
+     {
+      "name": "KNOB 5",
+      "controls": [
+       "KNOB 5"
+      ]
+     },
+     {
+      "name": "KNOB 6",
+      "controls": [
+       "KNOB 6"
+      ]
+     },
+     {
+      "name": "KNOB 7",
+      "controls": [
+       "KNOB 7"
+      ]
+     },
+     {
+      "name": "KNOB 8",
+      "controls": [
+       "KNOB 8"
+      ]
+     },
+     {
+      "name": "SQUARE 1",
+      "controls": [
+       "SQUARE 1"
+      ]
+     },
+     {
+      "name": "SQUARE 2",
+      "controls": [
+       "SQUARE 2"
+      ]
+     },
+     {
+      "name": "SQUARE 3",
+      "controls": [
+       "SQUARE 3"
+      ]
+     },
+     {
+      "name": "SQUARE 4",
+      "controls": [
+       "SQUARE 4"
+      ]
+     },
+     {
+      "name": "SQUARE 5",
+      "controls": [
+       "SQUARE 5"
+      ]
+     },
+     {
+      "name": "SQUARE 6",
+      "controls": [
+       "SQUARE 6"
+      ]
+     },
+     {
+      "name": "SQUARE 7",
+      "controls": [
+       "SQUARE 7"
+      ]
+     },
+     {
+      "name": "SQUARE 8",
+      "controls": [
+       "SQUARE 8"
+      ]
+     },
+     {
+      "name": "R 1",
+      "controls": [
+       "R 1"
+      ]
+     },
+     {
+      "name": "R 2",
+      "controls": [
+       "R 2"
+      ]
+     },
+     {
+      "name": "R 3",
+      "controls": [
+       "R 3"
+      ]
+     },
+     {
+      "name": "R 4",
+      "controls": [
+       "R 4"
+      ]
+     },
+     {
+      "name": "R 5",
+      "controls": [
+       "R 5"
+      ]
+     },
+     {
+      "name": "R 6",
+      "controls": [
+       "R 6"
+      ]
+     },
+     {
+      "name": "R 7",
+      "controls": [
+       "R 7"
+      ]
+     },
+     {
+      "name": "R 8",
+      "controls": [
+       "R 8"
+      ]
+     },
+     {
+      "name": "S 1",
+      "controls": [
+       "S 1"
+      ]
+     },
+     {
+      "name": "S 2",
+      "controls": [
+       "S 2"
+      ]
+     },
+     {
+      "name": "S 3",
+      "controls": [
+       "S 3"
+      ]
+     },
+     {
+      "name": "S 4",
+      "controls": [
+       "S 4"
+      ]
+     },
+     {
+      "name": "S 5",
+      "controls": [
+       "S 5"
+      ]
+     },
+     {
+      "name": "S 6",
+      "controls": [
+       "S 6"
+      ]
+     },
+     {
+      "name": "S 7",
+      "controls": [
+       "S 7"
+      ]
+     },
+     {
+      "name": "S 8",
+      "controls": [
+       "S 8"
+      ]
+     },
+     {
+      "name": "M 1",
+      "controls": [
+       "M 1"
+      ]
+     },
+     {
+      "name": "M 2",
+      "controls": [
+       "M 2"
+      ]
+     },
+     {
+      "name": "M 3",
+      "controls": [
+       "M 3"
+      ]
+     },
+     {
+      "name": "M 4",
+      "controls": [
+       "M 4"
+      ]
+     },
+     {
+      "name": "M 5",
+      "controls": [
+       "M 5"
+      ]
+     },
+     {
+      "name": "M 6",
+      "controls": [
+       "M 6"
+      ]
+     },
+     {
+      "name": "M 7",
+      "controls": [
+       "M 7"
+      ]
+     },
+     {
+      "name": "M 8",
+      "controls": [
+       "M 8"
+      ]
+     },
+     {
+      "name": "FADER 1",
+      "controls": [
+       "FADER 1"
+      ]
+     },
+     {
+      "name": "FADER 2",
+      "controls": [
+       "FADER 2"
+      ]
+     },
+     {
+      "name": "FADER 3",
+      "controls": [
+       "FADER 3"
+      ]
+     },
+     {
+      "name": "FADER 4",
+      "controls": [
+       "FADER 4"
+      ]
+     },
+     {
+      "name": "FADER 5",
+      "controls": [
+       "FADER 5"
+      ]
+     },
+     {
+      "name": "FADER 6",
+      "controls": [
+       "FADER 6"
+      ]
+     },
+     {
+      "name": "FADER 7",
+      "controls": [
+       "FADER 7"
+      ]
+     },
+     {
+      "name": "FADER 8",
+      "controls": [
+       "FADER 8"
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Bottom row",
+    "cols": 11,
+    "cells": [
+     {
+      "name": "PLAY",
+      "controls": [
+       "PLAY"
+      ]
+     },
+     {
+      "name": "PAUSE",
+      "controls": [
+       "PAUSE"
+      ]
+     },
+     {
+      "name": "REC",
+      "controls": [
+       "REC"
+      ]
+     },
+     {
+      "name": "REWIND",
+      "controls": [
+       "REWIND"
+      ]
+     },
+     {
+      "name": "FORWARD",
+      "controls": [
+       "FORWARD"
+      ]
+     },
+     {
+      "name": "STEP BACK",
+      "controls": [
+       "STEP BACK"
+      ]
+     },
+     {
+      "name": "STEP FORWARD",
+      "controls": [
+       "STEP FORWARD"
+      ]
+     },
+     {
+      "name": "UP",
+      "controls": [
+       "UP"
+      ]
+     },
+     {
+      "name": "DOWN",
+      "controls": [
+       "DOWN"
+      ]
+     },
+     {
+      "name": "LEFT",
+      "controls": [
+       "LEFT"
+      ]
+     },
+     {
+      "name": "RIGHT",
+      "controls": [
+       "RIGHT"
+      ]
+     }
+    ]
+   }
+  ]
  }
 }

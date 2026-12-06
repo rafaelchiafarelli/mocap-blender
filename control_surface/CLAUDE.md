@@ -444,6 +444,9 @@ Blender state → LED messages to the controller.
   it in step with `mappings/m_vave_smc_pad.json`. Excluded from the zip.
 - `mappings/m_vave_smc_pad.json` — the rules (Rafael changes them while
   modeling) and no bindings yet (task 18).
+- `mappings/m_vave_smc_mixer.json` (epic direction, task 6) — no bindings: it lets
+  the SMC-Mixer connect and open its window (every control free) until the
+  character's channels (multi-device tasks 8–12).
 - `shots.py` (epic direction, task 1; pure) — shots = timeline markers bound to a
   camera (`(frame, camera name)` pairs): `build(markers, start, end)` → `Shot(index,
   start, end, camera, marker)` (shot 1 starts at the scene start or its marker if
@@ -541,7 +544,8 @@ Blender state → LED messages to the controller.
     `run_action` in `targets.acting_on(device)` (task 6: a device with pins
     acts on them).
   - **Several devices** (multi-device task 2): `_sessions` (mapping stem →
-    Session), `MAPPINGS` (the bundled ones, the panel's rows), `_status`
+    Session), `MAPPINGS` (the bundled ones, the panel's rows: 4-Mix, Arduino,
+    SMC-PAD and — epic direction, task 6 — SMC-Mixer), `_status`
     (text of a row not connected), `session_for(device)`, `connect
     (mapping_path)` (replaces only that key), `disconnect(key=None)` (one, or
     all), `connect_all()` (every plugged-in bundled mapping, errors per row);
@@ -697,7 +701,9 @@ Blender state → LED messages to the controller.
   `FADER 1`–`8` (pitch bend, 128 positions, `absolute` on `[E0+n, 00]`),
   `KNOB 1`–`8` (CC 16–23, 01 cw / 41 hex ccw), `SQUARE` / `R` / `S` / `M` 1–8 and
   11 bottom buttons, LEDs by note on 37 of them. First (Mackie) bank only. No
-  mapping yet (tasks 8–12); `usb_product` SMC-Mixer (fix 0000fc). `notes` / `unverified` as in the SMC-PAD.
+  bindings yet (tasks 8–12); `usb_product` SMC-Mixer (fix 0000fc). `notes` / `unverified` as in the SMC-PAD.
+  `layout` (epic direction, task 6): one column per channel (KNOB, SQUARE, R, S, M,
+  FADER rows × 8) and the bottom row in Rafael's order.
   - Gotcha: the second bank's `SQUARE 1`–`4` share CC 20–23 with the first
     bank's `KNOB 5`–`8`; their values (7F / 00) decode to nothing.
 - `mappings/arduino_micro.json` — its mapping (0.1.63, Rafael 2026-11-29):
@@ -896,7 +902,7 @@ Blender state → LED messages to the controller.
   - `test_profile.py`, `test_leds.py`, `test_engine.py`, `test_layers.py`
     `test_surface_view.py` (tasks 10, 13: labels, looks, values, deck
     sections following the layers, free and scale controls; direction task 5:
-    the SMC-PAD's pad cells) and
+    the SMC-PAD's pad cells; task 6: the SMC-Mixer's layout) and
     `test_arduino.py` (multi-device task 1: the Arduino's profile on the
     probe's messages, debounce on a real bounce, accumulate, long press) and
     `test_smc_pad.py` (multi-device task 4: its profile on probed messages) and

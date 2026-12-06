@@ -1,0 +1,5 @@
+{
+ "device": "m_vave_smc_mixer",
+ "comment": "The SMC-Mixer's mapping (epic direction, task 6). No bindings yet: the character's channels are multi-device tasks 8-12. It exists so the device connects and its window shows; every control shows as free.",
+ "bindings": []
+}
