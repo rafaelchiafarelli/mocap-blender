@@ -43,6 +43,8 @@ def views():
         sp = a.spaces.active if a else None
         out_[key] = None if sp is None else [sp.use_local_camera, sp.camera.name if sp.camera else None,
                                              sp.region_3d.view_perspective, a.width, a.height]
+    air, prep = cut_monitor._area(win, "air"), cut_monitor._area(win, "prep")
+    out_["air left of prep"] = bool(air and prep and air.x < prep.x)
     s = cut_monitor._area(win, "strip")
     out_["strip"] = None if s is None else [s.type, s.width, s.height]
     return out_

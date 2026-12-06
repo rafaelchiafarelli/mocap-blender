@@ -354,9 +354,11 @@ Blender state → LED messages to the controller.
   `pads` flag is kept). `apply_pads(sections, pad_of)` (epic direction, task 5): in a
   `pads` section each pad cell takes what `pad_of(cid)` says the pad holds — label (the
   stored object, "empty", "deleted"), the bank's role as its value, look and `rgb`; a
-  pad outside the rules is free. `head_lines(device, status, acts_on, standby, per_line=6)`
-  (task 7): the window header as lines, the device and at most six status items a
-  line, always ending in "acts on: …" (the pins, or "selection").
+  pad outside the rules is free. `head_lines(device, status, acts_on, standby, per_line=6, max_chars)`
+  (task 7, width in task 8): the window header as lines, the device and the status items,
+  a new line after six items or before one would pass `max_chars` (an item is never
+  split), always ending in "acts on: …" (the pins, or "selection"); `refresh` passes
+  the window's width over `HEAD_CHAR_W`.
 - `surface_windows.py` (multi-device tasks 10, 13) — **`refresh()`** (0.1.65,
   from `blender_glue._timer`, at most every `REFRESH_S`; forced on a window's
   first settle and on the overlay toggle) builds `_lines` (the overlay) and
@@ -495,8 +497,9 @@ Blender state → LED messages to the controller.
   places it (`oswindow.place(on_top=False)`; size `SIZE` or the position saved in
   `control_surface_cut_monitor.json` in Blender's config folder) and `_split`s it with
   `screen.area_split` (a strip below — the smaller area, made an empty Text Editor —
-  and two 3D Views above, ordered by x: `_areas` air / prep / strip by
-  `as_pointer()`); `_setup_view` turns on the local camera, camera view, and hides
+  and two 3D Views above; `_areas` holds air / prep / strip by `as_pointer()`, the
+  sides set by `_sides` on the next tick, ordered by x — right after `area_split` both
+  views still report the same x, and sorting then put on air on the right, task 8); `_setup_view` turns on the local camera, camera view, and hides
   headers, toolbar, gizmos, floor, axes, cursor, text. Every `REDRAW_S` (0.1 s) `_tick`
   locks the left view to `cutting.on_air_camera()` and the right one to
   `cutting.preview_camera()`, runs `view3d.view_center_camera` when a view's camera

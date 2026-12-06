@@ -170,12 +170,40 @@ def reset():
     st["s"].engine.last_error = ""
     if MAPPING["device"] == "arduino_micro":
         _arduino_scene(cube)
+    _cut_scene()
     # A hand on the mouse keeps Blender's last known mouse position fresh; here it rests, and
     # after a 4-Mix window opened and closed that position could be stale (deck A's 1 then
     # found no 3D View under it, once in 129). Nudge it over the 3D View.
     x, y = st["mouse"]
     u.SetCursorPos(x + 1, y); u.mouse_event(1, 1, 0, 0, 0)
     u.SetCursorPos(x, y); u.mouse_event(1, -1 & 0xFFFFFFFF, 0, 0, 0)
+
+
+def _cut_scene():
+    """The cutting desk (epic direction): no shots, no camera in preparation, no shot loop,
+    playback stopped; for deck D and the crossfader: one shot of the scene camera from frame 1,
+    that camera in preparation, the frame at 20, so each command does its work instead of
+    refusing."""
+    sc = bpy.context.scene
+    win = bpy.context.window_manager.windows[0]
+    if win.screen.is_animation_playing:
+        with bpy.context.temp_override(window=win):
+            bpy.ops.screen.animation_cancel(restore_frame=False)
+    cutting._loop, cutting._armed_until = False, 0.0
+    sc.use_preview_range = False
+    sc.timeline_markers.clear()
+    targets.clear(cutting.PAD_DEVICE)
+    sc.frame_start, sc.frame_end = st["range"]
+    cid = st["cur"]["control"]
+    if not (cid.split("+")[0].endswith("R/D") or cid == "CROSSFADER"):
+        return
+    cam = next((o for o in bpy.data.objects if o.type == "CAMERA"), None)
+    if cam is None:
+        return
+    targets.pin(cutting.PAD_DEVICE, [cam])
+    sc.frame_set(1)
+    cutting.cut_here()
+    sc.frame_set(20)
 
 
 def _arduino_scene(cube):
@@ -286,6 +314,7 @@ def start():
     st["mouse"] = (pt.x + win.width // 3, pt.y + win.height // 2)  # over the 3D View
     u.SetCursorPos(*st["mouse"])
     st["keep"] = {o.name for o in bpy.data.objects}
+    st["range"] = (bpy.context.scene.frame_start, bpy.context.scene.frame_end)
     s = g.connect(mapping_path=MAPPING_PATH, midi_in=FakeIn(), midi_out=FakeOut(), intro=False)
     st["s"] = s
     index = {id(b): i for i, b in enumerate(s.engine.mapping.bindings)}
