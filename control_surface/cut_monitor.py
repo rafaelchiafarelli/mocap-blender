@@ -217,6 +217,7 @@ def _frame_points(cam, sc, region, rv3d):
 
 
 @trace.traced("cut_monitor._tick")
+@oswindow.not_nested
 def _tick():
     global _stage
     win = window()

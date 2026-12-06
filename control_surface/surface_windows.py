@@ -325,6 +325,7 @@ def _ensure_timer():
 
 
 @trace.traced("surface_windows._tick")
+@oswindow.not_nested
 def _tick():
     """Size/place new windows, close the ones whose device left, redraw the rest."""
     sessions = _sessions()

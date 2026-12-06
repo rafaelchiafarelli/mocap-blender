@@ -15,7 +15,7 @@ from pathlib import Path
 import bpy
 from mathutils import Matrix, Vector
 
-from . import add_config, add_menu, adjust, cut_monitor, cutting, grab, grid_sizes, knob_select, menu_window, pad_objects, pads, props_menu, smc_pad, snap, surface_windows, targets, tour, trace
+from . import add_config, add_menu, adjust, cut_monitor, cutting, grab, grid_sizes, knob_select, menu_window, oswindow, pad_objects, pads, props_menu, smc_pad, snap, surface_windows, targets, tour, trace
 
 grab.END_TOOLS_HOOKS.append(adjust.end)
 from .engine import Engine, Mapping
@@ -456,6 +456,7 @@ def _grid_note_show(text):
 
 
 @trace.traced("glue._grid_note_check")
+@oswindow.not_nested
 def _grid_note_check():
     global _grid_note, _grid_note_handle
     if _grid_note is not None and time.monotonic() <= _grid_note[1]:
@@ -1441,6 +1442,7 @@ def session_for(device):
 
 
 @trace.traced("glue._timer")
+@oswindow.not_nested
 def _timer():
     if not _sessions:
         return None
