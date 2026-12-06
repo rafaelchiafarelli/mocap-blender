@@ -1,6 +1,6 @@
 # control_surface — software specification
 
-State: version 0.1.74, 2026-12-06. This page describes what the add-on does
+State: version 0.1.75, 2026-12-06. This page describes what the add-on does
 and how it is built. What each button does today, in one table, is in
 [`../README.md`](../README.md) and, in Portuguese, in
 [`../acoes-4mix.md`](../acoes-4mix.md). The file-by-file as-built notes are in
@@ -507,6 +507,10 @@ mappings, nothing drawn by hand per device:
   sections follow the deck switches. Sized from the layout, on top of other
   programs, its position kept per device; redrawn every 0.1 s; closed when
   its device disconnects.
+
+The SMC-PAD's window (epic direction, task 5) shows its pads in the colours the add-on
+writes to the device, with the stored object's name and the bank's role, and the preset
+and bank in its header.
 
 ### 9.9 Two Blenders on one controller
 

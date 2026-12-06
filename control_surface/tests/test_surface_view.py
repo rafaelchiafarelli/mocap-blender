@@ -59,3 +59,20 @@ def test_resolve_and_fmt():
     assert resolve("IN L/{deck_left}", {"deck_left": "UNKNOWN"}, layers) == "IN L/A"
     assert resolve("IN L/{deck_left}", {"deck_left": "C"}, layers) == "IN L/C"
     assert fmt(True) == "on" and fmt("NONE") == "—" and fmt("EASE_IN_OUT") == "Ease in out" and fmt(0.5) == "0.5"
+
+
+def test_smc_pad_window_pads_show_what_they_hold():
+    """Epic direction, task 5: the SMC-PAD's layout and its pad cells."""
+    from control_surface.surface_view import apply_pads
+    v, _ = view("m_vave_smc_pad.json", "m_vave_smc_pad.json", {})
+    secs = v.sections()
+    assert [s["title"] for s in secs] == ["Pads", "Knobs", "Buttons"]
+    assert secs[0]["pads"] and len(secs[0]["cells"]) == 16 and secs[1]["beside"]
+    held = {"PAD 1": {"label": "CAM_05", "role": "cameras", "look": "on", "rgb": (0, 80, 255)},
+            "PAD 2": {"label": "empty", "role": "cameras", "look": "off", "rgb": None}}
+    apply_pads(secs, held.get)
+    p1, p2, p3 = secs[0]["cells"][:3]
+    assert (p1["lines"][0][1], p1["value"], p1["look"], p1["rgb"]) == ("CAM_05", "cameras", "on", (0, 80, 255))
+    assert (p2["lines"][0][1], p2["look"]) == ("empty", "off")
+    assert (p3["lines"][0][1], p3["look"], p3["rgb"]) == (FREE, FREE, None)  # a bank without rules
+    assert secs[1]["cells"][0]["lines"][0][1] == FREE  # knobs: task 18

@@ -136,8 +136,30 @@ class View:
                 cells.append({"name": resolve(cell.get("name", cids[0] if cids else ""), layers, players),
                               "lines": lines, "look": look, "value": " · ".join(v for v in values if v)})
             out.append({"title": resolve(sec.get("title", ""), layers, players),
-                        "cols": int(sec.get("cols", 4)), "cells": cells, "beside": bool(sec.get("beside"))})
+                        "cols": int(sec.get("cols", 4)), "cells": cells, "beside": bool(sec.get("beside")),
+                        "pads": bool(sec.get("pads"))})
         return out
+
+
+def apply_pads(sections, pad_of):
+    """Pad cells show what the pad holds (epic direction, task 5): in a section with
+    `"pads": true`, each cell whose control `pad_of(cid)` knows ({"label", "role",
+    "look", "rgb"} or None for a pad outside the rules) gets that label, the bank's role
+    as its second line, the look ("on" / "blink" / "free") and the colour (r, g, b
+    0-255, or None)."""
+    for sec in sections:
+        if not sec.get("pads"):
+            continue
+        for cell in sec["cells"]:
+            if not cell["lines"]:
+                continue
+            cid = cell["lines"][0][0]
+            p = pad_of(cid)
+            if p is None:
+                cell.update(lines=[(cid, FREE, "")], look=FREE, value="", rgb=None)
+                continue
+            cell.update(lines=[(cid, p["label"], "")], look=p["look"], value=p["role"], rgb=p["rgb"])
+    return sections
 
 
 def fmt(v):

@@ -24,7 +24,7 @@ import gpu
 from gpu_extras.batch import batch_for_shader
 
 from . import trace, oswindow
-from .surface_view import FREE, View
+from .surface_view import FREE, View, apply_pads
 
 SCREEN_PREFIX = "Control surface: "   # + the session key (mapping file stem)
 REDRAW_S = 0.1                        # the windows follow Blender's state this often
@@ -116,6 +116,9 @@ def refresh(force=False):
             with targets.acting_on(session.engine.mapping.device):
                 sections = view.sections(cache)
                 status = view.status(cache)
+            if getattr(session, "pads", None) is not None:  # the SMC-PAD (epic direction, task 5)
+                apply_pads(sections, _pad_of(session))
+                status = _pad_status(session) + status
             head = f"{session.device}   " + "   ".join(f"{t}: {v}" for t, v in status)
             pins = targets.pinned(session.engine.mapping.device)
             if pins:
@@ -125,6 +128,42 @@ def refresh(force=False):
             _views[key] = {"device": session.device, "head": head, "sections": sections}
         except Exception as e:
             _views[key] = {"device": session.device, "head": f"{session.device}: {e}", "sections": []}
+
+
+def _pad_of(session):
+    """pad control id -> what its cell shows (surface_view.apply_pads), from the slots
+    visible on the device and the objects stored in them."""
+    from . import pad_objects
+    smc, rules, board = session.pad, session.pads.rules, session.board
+    visible = smc.visible() if smc is not None and smc.ready else []
+    device = session.engine.mapping.device
+
+    def pad_of(cid):
+        if not cid.startswith("PAD "):
+            return None
+        n = int(cid.split()[1]) - 1
+        if n >= len(visible):
+            return None
+        preset, slot = visible[n]
+        bank = rules.bank_of(slot) if slot is not None else None
+        if bank is None or preset != rules.preset:
+            return None
+        info = board.info(slot)
+        if info is None:
+            return {"label": "empty", "role": bank.get("name", ""), "look": "off", "rgb": None}
+        obj = pad_objects.stored(device, preset, slot)
+        look = rules.look(info)
+        return {"label": obj.name if obj is not None else "deleted", "role": bank.get("name", ""),
+                "look": look[0], "rgb": look[1]}
+    return pad_of
+
+
+def _pad_status(session):
+    smc, rules = session.pad, session.pads.rules
+    if smc is None or not smc.ready:
+        return [("pads", "reading the device…")]
+    bank = rules.banks.get(smc.bank, {}).get("name", "not used") if smc.preset == rules.preset else "another preset"
+    return [("preset", str(smc.preset + 1)), ("bank", f"{smc.bank + 1} ({bank})")]
 
 
 def _main_window():
@@ -392,6 +431,23 @@ def _draw_section(shader, font, sec, x0, y, k, blink_on):
 
 def _draw_cell(shader, font, cell, x, y, w, h, k, blink_on):
     look = cell["look"]
+    rgb = cell.get("rgb")
+    if rgb is not None and look in ("on", "blink"):  # a pad: its own colour (epic direction, task 5)
+        lit = look == "on" or blink_on
+        r, g, b = (c / 255 * (1.0 if lit else 0.35) for c in rgb)
+        _rect(shader, x, y, w, h, (r, g, b, 1.0))
+        text = COLORS["on_text"] if 0.299 * r + 0.587 * g + 0.114 * b > 0.5 else COLORS["off_text"]
+        ty = y + h - (LINE_H - 2) * k
+        _text(font, x + 4 * k, ty, cell["name"], text, 9 * k)
+        for _cid, label, _shift in cell["lines"]:
+            ty -= LINE_H * k
+            blf.size(font, 10 * k)
+            _text(font, x + 4 * k, ty, _fit(font, label, w - 8 * k), text, 10 * k)
+        if cell["value"]:
+            ty -= LINE_H * k
+            blf.size(font, 10 * k)
+            _text(font, x + 4 * k, ty, _fit(font, cell["value"], w - 8 * k), text, 10 * k)
+        return
     if look == "blink":
         look = "on" if blink_on else "blink"
     if look == "blink":

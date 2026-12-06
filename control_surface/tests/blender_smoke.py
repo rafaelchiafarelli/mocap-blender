@@ -253,6 +253,15 @@ pad(5)  # an empty pad says so
 assert "empty" in ps.engine.last_error
 pad(4)
 assert targets.pinned(PAD) == [cube] and not cube.select_get()  # the target, not the selection
+# the SMC-PAD window's pad cells (epic direction, task 5): pad 1 shows the cube, full white as the
+# target (blinking if it has a key on this frame)
+from control_surface import surface_view, surface_windows  # noqa: E402
+ps.board.refresh()
+_secs = surface_view.apply_pads(surface_windows._view(ps).sections({}), surface_windows._pad_of(ps))
+_p1 = _secs[0]["cells"][0]
+assert (_p1["lines"][0][1], _p1["value"]) == (cube.name, "objects") and _p1["look"] in ("on", "blink"), _p1
+assert _p1["rgb"] == (255, 255, 255), _p1
+assert dict(surface_windows._pad_status(ps))["bank"].startswith("1 (objects)"), surface_windows._pad_status(ps)
 pout.dev.g[6] = 1  # the cameras' bank
 cam.select_set(True)
 bpy.context.view_layer.objects.active = cam
