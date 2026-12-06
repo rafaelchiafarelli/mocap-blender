@@ -1150,8 +1150,25 @@ class Session:
             from . import winmm
 
             ins, outs = winmm.list_ports()
-            i, o = winmm.find_port(ins, profile.port_name_contains), winmm.find_port(outs, profile.port_name_contains)
+            accept = None
+            if profile.usb_product:  # fix 0000fc: never a look-alike port of another device
+                from . import usb_names
+
+                products = usb_names.products()
+
+                def accept(name):
+                    return usb_names.accept(name, profile.usb_product, products)
+            i = winmm.find_port(ins, profile.port_name_contains, accept)
+            o = winmm.find_port(outs, profile.port_name_contains, accept)
             if i is None or o is None:
+                if accept is not None:
+                    seen = {n: sorted(usb_names.product_of(n, products)) or "unknown"
+                            for n in ins + outs if profile.port_name_contains.lower() in n.lower()}
+                    raise winmm.MidiError(
+                        f"{profile.device} not found: no port of the USB device {profile.usb_product}. "
+                        f"Ports with '{profile.port_name_contains}' in the name and their USB device: "
+                        f"{seen or 'none'}"
+                    )
                 raise winmm.MidiError(
                     f"{profile.device} not found. Inputs: {ins or 'none'}; outputs: {outs or 'none'}"
                 )
@@ -1215,7 +1232,8 @@ class Session:
     def set_debug(self, on):
         if on and self.debug is None:
             self.debug = open(DEBUG_LOG, "a", encoding="utf-8")
-            self.debug.write(f"--- debug on, pid {os.getpid()}, {time.strftime('%Y-%m-%d %H:%M:%S')}\n")
+            self.debug.write(f"--- debug on, pid {os.getpid()}, {time.strftime('%Y-%m-%d %H:%M:%S')}, "
+                             f"{self.device} on in {self.port_names[0]!r} / out {self.port_names[1]!r}\n")
             self._debug_state = None
         elif not on and self.debug is not None:
             self.debug.write("--- debug off\n")
@@ -1400,7 +1418,7 @@ def connect(mapping_path=DEFAULT_MAPPING, **kwargs):
     _status.pop(s.key, None)
     try:
         _fault_on()
-        trace.start(f"connect {s.key}, devices {sorted(_sessions)}")
+        trace.start(f"connect {s.key} on {s.port_names}, devices {sorted(_sessions)}")
     except Exception as e:  # diagnostics only: never block a connect
         print(f"control_surface: faulthandler / trace: {e}")
     if not bpy.app.timers.is_registered(_timer):

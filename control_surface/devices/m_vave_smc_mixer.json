@@ -1,6 +1,7 @@
 {
  "device": "M-VAVE SMC-Mixer",
  "port_name_contains": "SMC-Mixer",
+ "usb_product": "SMC-Mixer",
  "source": "Probed over USB 2026-12-03 (passive listening, then button lights from the computer); logs and scripts in G:\\mocap-studio-downloads\\review\\2026-12-03 (probe-smc-mixer.log, mixer_luzes.py; not committed). USB 4353:4B4D. Treated as the plan's VAVE6412 (Rafael, 2026-12-03); Windows names it SMC-Mixer.",
  "notes": [
   "8 faders, 8 knobs, 8 x (square, R, S, M), 11 buttons at the bottom and SHIFT (Rafael). Its first bank speaks Mackie Control; this profile holds that bank only (Rafael, 2026-12-03).",

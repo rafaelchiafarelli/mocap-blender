@@ -79,7 +79,10 @@ mapping behaviour runs in pytest with fakes.
   (device)` finds a device's session (the 4-Mix's CUP window). Blender's
   state is shared: a grab started by one is seen by every device's LEDs.
   The bundled mappings (`MAPPINGS`) are the panel's rows; ports are found
-  by `port_name_contains` (two identical devices: D2, not needed yet).
+  by `port_name_contains` (two identical devices: D2, not needed yet) and,
+  when the profile has `usb_product`, only among the ports whose USB device
+  reports that product (`usb_names.py`, fix 0000fc: the SMC-PAD and the
+  SMC-Mixer share USB 4353:4B4D and Windows named both "SMC-PAD").
 - **Pinned targets** (multi-device task 6, `targets.py`): a device with
   objects pinned to it (panel: Pin selection) runs its operators and actions
   inside `temp_override(active_object, object, selected_objects, …)` of
@@ -118,7 +121,9 @@ mapping behaviour runs in pytest with fakes.
 | `light` | `led` | output only (PEAK LEDs) |
 | `meter` | `cc` | output only (level bars, used by the intro) |
 
-Plus `port_name_contains` (to find the port), `layers` (§6), `notes`
+Plus `port_name_contains` (to find the port), `usb_product` (optional: the
+USB device's own product name the port must belong to; the two M-VAVE
+profiles), `layers` (§6), `notes`
 (hardware findings) and `layout` (multi-device task 13: `sections` of
 `cells` of control ids, `{layer}` templates, for the floating window). The 4-Mix profile has 170 controls. Control ids follow
 the manual (`CUE A`, `S1 VOL`, `NAVIGATION`) and, on the decks,
