@@ -7,7 +7,7 @@ actions, and LEDs show Blender's state, whoever changed it. Plan:
 
 **Entry points:**
 - In Blender: the **DJ-Tech** tab in the 3D View sidebar (N panel), with
-  Connect / Disconnect (`blender_glue.py:1476`).
+  Connect / Disconnect (`blender_glue.py:1513`).
 - `register()` / `unregister()` in `__init__.py`.
 - Pure Python: `Profile.load` (`profile.py:98`), `Mapping.load`
   (`engine.py:74`), `Engine` (`engine.py:162`).
@@ -421,6 +421,18 @@ Blender state → LED messages to the controller.
     never finished answering (2026-12-03).
   - Gotcha: on standby the originals stay with the other Blender's writes; two
     Blenders on one SMC-PAD can save each other's colours as the originals.
+- `pads.py` (multi-device task 7, 0.1.69) — pads that stand for objects, pure:
+  `Rules` checks a mapping's `pads` (banks, gestures, colours, times; an error
+  stops Connect before a port is opened), `Pads` turns notes into tap / hold /
+  double / chord and works out the looks every 100 ms. A pad message waits for
+  a globals read made after it arrived, because the bank may have just changed.
+- `pad_objects.py` (task 7) — `Scene.control_surface_pads` (device, preset, slot,
+  object pointer) and `Board`: what each pad action does and what a pad shows.
+  - Gotcha: a pad and the target are scene data, not undo steps of their own.
+- `acoes-smc-pad.md` — Rafael's reference for the SMC-PAD, in Portuguese; keep
+  it in step with `mappings/m_vave_smc_pad.json`. Excluded from the zip.
+- `mappings/m_vave_smc_pad.json` — the rules (Rafael changes them while
+  modeling) and no bindings yet (task 18).
 - `knob_select.py` — `pick(n, anchor, value)`: the object index for a
   centre-tap knob's position, proportional (the travel is split evenly over
   the objects; the ends land on the last/first). Pure.
@@ -447,13 +459,13 @@ Blender state → LED messages to the controller.
   - Gotcha: `MidiOut.close()` waits up to 2 s for the thread; if the driver
     never lets go it leaves the port open rather than hang Blender.
 - `blender_glue.py` — the Blender side:
-  - **`Session`** (`blender_glue.py:1139`) loads mapping + profile, validates
+  - **`Session`** (`blender_glue.py:1155`) loads mapping + profile, validates
     the mapping against `STATES` and `ACTIONS`, finds and opens the ports by
     `port_name_contains` (and, with the profile's `usb_product`, only ports
     of that USB device: `usb_names`, fix 0000fc; otherwise "no port of the USB
     device …" with each candidate's device; `port_names` go to the debug log
     header and the trace's connect line), builds the `Engine`, and starts the intro unless
-    `intro=False` (`blender_glue.py:1215`). `key` = the mapping's file stem,
+    `intro=False` (`blender_glue.py:1236`). `key` = the mapping's file stem,
     `status` its panel text; `tick()` sets `_current` around `_tick()`. The
     engine gets `run_op` / `run_act`, which wrap `run_operator` /
     `run_action` in `targets.acting_on(device)` (task 6: a device with pins
@@ -479,7 +491,7 @@ Blender state → LED messages to the controller.
       (also `NONE` in camera view);
     - `orbit_selection`: Preferences → Navigation → Orbit Around
       Selection (`True`/`False`).
-  - **`ACTIONS`** (`blender_glue.py:956`):
+  - **`ACTIONS`** (`blender_glue.py:972`):
     - `camera_move(x, y, forward)` (`blender_glue.py:138`) moves the scene
       camera in metres along its own right/up axes and its view direction (a
       dolly; the lens is not touched);
@@ -553,7 +565,7 @@ Blender state → LED messages to the controller.
     - `orbit_selection_toggle()` flips Orbit Around Selection. Actions, not
       `wm.context_set_enum`/`wm.context_toggle`: those return
       `{'CANCELLED'}` for non-undo data and would show as an error.
-  - **`run_operator()`** (`blender_glue.py:1039`) runs an operator with a
+  - **`run_operator()`** (`blender_glue.py:1055`) runs an operator with a
     3D View context override and the `call` execution context; `undo=True`
     passes bpy.ops' undo flag, with the window but no area in the context
     (task 52; a registered operator lays out Blender's Adjust Last Operation
@@ -576,7 +588,7 @@ Blender state → LED messages to the controller.
     clear (`control_surface.pin`, task 6) and the deleted pins, and also
     shows the layer states; "Overlay in the 3D View" (`control_surface.overlay`,
     task 10) above the boxes; the layer states
-    (`blender_glue.py:1609`), the scales in cm (`blender_glue.py:1628`) and
+    (`blender_glue.py:1646`), the scales in cm (`blender_glue.py:1665`) and
     the viewport grid.
 - `devices/dj_tech_4mix.json` — DJ-Tech 4-Mix profile: 170 controls
   (125 buttons, 30 absolute CCs, 9 relative controls, 4 lights, 2 meters),
@@ -603,7 +615,7 @@ Blender state → LED messages to the controller.
   4, probed over USB 2026-12-01 to 03; logs in `G:\mocap-studio-downloads\review\`,
   not committed): 29 controls — `PAD 1`–`PAD 16` (notes 36–51, channel 10),
   `KNOB 1`–`KNOB 8` (CC 30–37, relative: 127 cw, 0 ccw), `LEFT`, `RIGHT`,
-  `PLAY`, `PAUSE`, `REC` (CC 25–29); `usb_product` SMC-PAD (fix 0000fc). No mapping yet (task 7). `notes` keep the
+  `PLAY`, `PAUSE`, `REC` (CC 25–29); `usb_product` SMC-PAD (fix 0000fc). `notes` keep the
   findings, `unverified` what was not tried, and `sysex` the settings messages
   (colours, knob mode, bank, transpose); `Profile` ignores the last two.
   The knobs arrive absolute until mode 3 is written to the device.
@@ -806,7 +818,9 @@ Blender state → LED messages to the controller.
     `test_smc_pad.py` (multi-device task 4: its profile on probed messages) and
     `test_winmm_sysex.py` (task 16: SysEx on a fake winmm.dll) and
     `test_smc_pad_state.py` (task 17: a fake SMC-PAD) and
-    `test_smc_mixer.py` (task 5: its profile on probed messages) are
+    `test_smc_mixer.py` (task 5: its profile on probed messages) and
+    `test_pads.py` (task 7: rules, gestures, looks; `fake_smc_pad.py` is the
+    device, also used by the smoke test) are
     pure, with fakes; `test_oswindow.py` checks `outside_click` and the
     no-ops off Windows; `test_tour.py` the vertex walk (skipped without
     numpy); `test_grid_sizes.py` the S2 VOL size choice.
@@ -852,7 +866,7 @@ Blender state → LED messages to the controller.
 
 - **Threads:** WinMM calls `MidiIn`'s callback on its own thread. The callback
   only puts the message on a queue. `bpy` is touched only from the timer, on
-  the main thread (`blender_glue.py:1254`).
+  the main thread (`blender_glue.py:1280`).
 - **First match wins:** for one control event only one binding runs, so a
   binding with a `when` placed before one without acts as "if … otherwise"
   (e.g. CUE C: in Right view go Left, otherwise go Right).
@@ -914,7 +928,7 @@ Blender state → LED messages to the controller.
   real PAD stayed untouched. Profiles of devices that look alike carry
   `usb_product`.
 - **Exclusive ports** (older Windows MIDI stack): a Windows MIDI port opens in one program at a time.
-  Disconnect (or disabling the add-on, `blender_glue.py:1643`) releases it.
+  Disconnect (or disabling the add-on, `blender_glue.py:1681`) releases it.
   While another program holds it, Connect reports "port in use".
 - **`bpy.ops` from the timer makes no undo step** and does not register the
   operator (no Adjust Last Operation panel) unless called with its undo
