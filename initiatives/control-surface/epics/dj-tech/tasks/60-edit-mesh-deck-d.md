@@ -1,6 +1,8 @@
 ## 60. Edit Mesh modeling tools on deck D
 
-- **Status:** planned.
+- **Status:** superseded (Rafael, 2026-12-06): deck D is the cutting desk
+  (epic direction, task 2). If these tools are needed later they go to deck C
+  with SHIFT, as a new task.
 - **Depends on:** task 57.
 - **Contract:**
   - In: Rafael (2026-11-28, `../../multi-device/design-2026-11-28.md` §3.2

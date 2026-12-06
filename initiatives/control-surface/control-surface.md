@@ -63,3 +63,10 @@ also when the mode is changed from the keyboard. The platters and the encoder
 move the view and the camera.
 
 Added 2026-11-20 by Claude, at Rafael's request.
+
+**Decision (Rafael, 2026-12-06):** Rafael's work is staging, composition and
+story, not modeling, so the controllers get the director's actions without
+losing what was built: shots are timeline markers bound to cameras, deck D of
+the 4-Mix becomes the cutting desk (the crossfader cuts to the SMC-PAD's
+camera), and every device gets its support window, built in parallel. Epic
+`direction`, design `epics/direction/design-2026-12-06.md`.
