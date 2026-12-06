@@ -1964,6 +1964,26 @@
   [
    "grid",
    "grid"
+  ],
+  [
+   "on air",
+   "on_air"
+  ],
+  [
+   "preparing",
+   "preview_camera"
+  ],
+  [
+   "shot",
+   "shot"
+  ],
+  [
+   "range",
+   "shot_range"
+  ],
+  [
+   "loop",
+   "shot_loop"
   ]
  ]
 }

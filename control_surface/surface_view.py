@@ -162,6 +162,19 @@ def apply_pads(sections, pad_of):
     return sections
 
 
+def head_lines(device, status, acts_on, standby=False, per_line=6):
+    """The window header (epic direction, task 7): the device and its status, at most
+    `per_line` items a line, then what it acts on (pinned objects or "selection")."""
+    items = [f"{t}: {v}" for t, v in status] + [f"acts on: {acts_on}"]
+    if standby:
+        items.append("(standby)")
+    lines = []
+    for i in range(0, len(items), per_line):
+        lines.append("   ".join(items[i:i + per_line]))
+    lines[0] = f"{device}   " + lines[0]
+    return lines
+
+
 def fmt(v):
     """A state value for people: True/False -> on/off, NONE -> —, ENUM_NAME -> Enum name."""
     if v is True:

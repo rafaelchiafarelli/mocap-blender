@@ -2716,6 +2716,12 @@
       "controls": [
        "D FILTER"
       ]
+     },
+     {
+      "name": "CROSSFADER",
+      "controls": [
+       "CROSSFADER"
+      ]
      }
     ],
     "beside": true

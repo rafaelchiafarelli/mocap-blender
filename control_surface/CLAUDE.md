@@ -354,7 +354,9 @@ Blender state → LED messages to the controller.
   `pads` flag is kept). `apply_pads(sections, pad_of)` (epic direction, task 5): in a
   `pads` section each pad cell takes what `pad_of(cid)` says the pad holds — label (the
   stored object, "empty", "deleted"), the bank's role as its value, look and `rgb`; a
-  pad outside the rules is free.
+  pad outside the rules is free. `head_lines(device, status, acts_on, standby, per_line=6)`
+  (task 7): the window header as lines, the device and at most six status items a
+  line, always ending in "acts on: …" (the pins, or "selection").
 - `surface_windows.py` (multi-device tasks 10, 13) — **`refresh()`** (0.1.65,
   from `blender_glue._timer`, at most every `REFRESH_S`; forced on a window's
   first settle and on the overlay toggle) builds `_lines` (the overlay) and
@@ -370,12 +372,13 @@ Blender state → LED messages to the controller.
   View, screen `SCREEN_PREFIX` + the session key, area a Text Editor with
   no text, header/footer/sidebar hidden; OS window found by
   `oswindow.process_windows()` before/after), `_tick` (every `REDRAW_S`
-  0.1 s while one is open: `_settle` sizes it by `layout_size` and places it
+  0.1 s while one is open: `_settle` sizes it by `layout_size(sections, k, head)`
+  — `head` the number of header lines (task 7) — and places it
   — remembered position from `control_surface_device_windows.json` in
   Blender's config folder, else near the main window — closes the windows
   whose session left, redraws the rest), `_draw_window` (a `SpaceTextEditor`
-  POST_PIXEL handler, only on those screens: header with the device, its
-  status and pins; per section a title and a grid of cells, `_draw_cell`
+  POST_PIXEL handler, only on those screens: header lines from
+  `head_lines` (device, status, "acts on"); per section a title and a grid of cells, `_draw_cell`
   coloured by look as in the mockups; sections with `beside` share a row,
   `rows_of`; the states are read inside `targets.acting_on(device)`, so a
   device with pins shows its pins' keys — on orange, blink alternating every

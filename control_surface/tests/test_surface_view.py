@@ -87,3 +87,35 @@ def test_smc_mixer_window_is_laid_out_like_the_device():
     assert [c["name"] for c in secs[0]["cells"][::8]] == ["KNOB 1", "SQUARE 1", "R 1", "S 1", "M 1", "FADER 1"]
     assert secs[1]["cells"][0]["name"] == "PLAY" and secs[1]["cells"][-1]["name"] == "RIGHT"
     assert all(c["look"] == FREE for s in secs for c in s["cells"])
+
+
+def test_head_lines_wrap_the_status_and_say_what_the_device_acts_on():
+    """Epic direction, task 7."""
+    from control_surface.surface_view import head_lines
+    st = [(f"t{i}", str(i)) for i in range(7)]
+    lines = head_lines("DJ-Tech 4-Mix", st, "selection")
+    assert lines == ["DJ-Tech 4-Mix   t0: 0   t1: 1   t2: 2   t3: 3   t4: 4   t5: 5",
+                     "t6: 6   acts on: selection"]
+    assert head_lines("Arduino", [], "Cube", standby=True) == ["Arduino   acts on: Cube   (standby)"]
+
+
+def test_4mix_status_has_the_cutting_desk_and_the_mixer_the_crossfader():
+    st = {"object_mode": "OBJECT", "snap_mode": "off", "grid": "1 m", "on_air": "CAM_02",
+          "preview_camera": "CAM_05", "shot": "3 / 12", "shot_range": "168–262", "shot_loop": True}
+    v, e = view("dj_tech_4mix.json", "blender_modes.json", st)
+    status = dict(v.status())
+    assert (status["on air"], status["preparing"], status["shot"], status["range"], status["loop"]) == \
+        ("CAM_02", "CAM_05", "3 / 12", "168–262", "on")
+    mixer = next(s for s in v.sections() if s["title"] == "Mixer")
+    assert mixer["cells"][-1]["name"] == "CROSSFADER" and mixer["cells"][-1]["lines"][0][1] == "crossfade"
+    e.layers["deck_right"] = "D"
+    deck_d = next(s for s in v.sections() if s["title"] == "Deck D (right)")
+    assert [c["lines"][0][1] for c in deck_d["cells"][:4]] == ["shot_start_here", "shot_loop_toggle",
+                                                                 "shot_end_here", FREE]
+
+
+def test_arduino_status_has_xray_and_interpolation():
+    st = {"frame": 1, "marker": "NONE", "playing": False, "shading": "SOLID", "xray": False,
+          "key_interpolation": "LINEAR"}
+    v, _ = view("arduino_micro.json", "arduino_micro.json", st)
+    assert dict(v.status())["x-ray"] == "off" and dict(v.status())["interpolation"] == "Linear"
