@@ -1,4 +1,4 @@
-# DJ-Tech 4-Mix no Blender — ações (add-on control_surface 0.1.71)
+# DJ-Tech 4-Mix no Blender — ações (add-on control_surface 0.1.72)
 
 Atualizado em 2026-11-29 (Arduino, painel e telas). "Object" e "Edit" indicam o modo do Blender em que a
 ação funciona; "—" = sem efeito nesse modo.
@@ -67,7 +67,7 @@ ação funciona; "—" = sem efeito nesse modo.
 | 29 | SHIFT + CUP | Object: Apply Location. Edit: **Loop Cut** no anel da aresta ativa (ou primeira selecionada); platter = número de cortes; SHIFT + CUP de novo termina | Object: aceso 2 s. Edit: piscando ajustando | ✔ | ✔ |
 | 30 | SHIFT + CUE | Object: Apply Rotation. Edit: **Subdivide** | aceso 2 s se funcionou | ✔ | ✔ |
 | 31 | SHIFT + PLAY/PAUSE | Object: Apply Scale. Edit: **Merge at Center** | aceso 2 s se funcionou | ✔ | ✔ |
-| 32 | OUT (qualquer deck, sem menu aberto, sem ferramenta ligada nem cursor andando) | 1º toque arma a deleção (vale para os 4 decks: arma num, apaga em outro; com um menu aberto, o OUT de A/B fica no menu e o de C/D não faz nada); 2º toque apaga a seleção (Edit: vértices/arestas/faces pelo modo de seleção). Desarma sozinho depois de 5 s, ou ao apertar qualquer outra tecla (de qualquer deck), mudar a seleção ou o modo, ou ligar outra ferramenta. Confirma antes um grab em andamento | pisca rápido enquanto armado; aceso 2 s depois de apagar | ✔ objetos | ✔ |
+| 32 | OUT (decks A, B e C, sem menu aberto, sem ferramenta ligada nem cursor andando) | 1º toque arma a deleção (vale para os decks A, B e C: arma num, apaga em outro; com um menu aberto, o OUT de A/B fica no menu e o de C não faz nada; o OUT do deck D termina o plano, ver 33d1); 2º toque apaga a seleção (Edit: vértices/arestas/faces pelo modo de seleção). Desarma sozinho depois de 5 s, ou ao apertar qualquer outra tecla (de qualquer deck, inclusive o OUT do deck D), mudar a seleção ou o modo, ou ligar outra ferramenta. Confirma antes um grab em andamento | pisca rápido enquanto armado; aceso 2 s depois de apagar | ✔ objetos | ✔ |
 
 | 32b | VINYL MODE (deck C) | o snap, igual ao 17n (o VINYL não depende do deck) | aceso = grade, piscando = geometria | ✔ | ✔ |
 
@@ -88,6 +88,29 @@ ação funciona; "—" = sem efeito nesse modo.
 | 33g | Physics | os botões (Cloth, Collision, Rigid Body…) adicionam a física; depois aparecem os campos dela | — | ✔ | ✔ |
 | 33h | Material / World › Surface | as entradas do shader ligado à saída (Base Color, Roughness, Metallic…; no World: Color, Strength) | — | ✔ | ✔ |
 | 33i | Listas e escolhas (vertex groups, UV maps, slots, Active Material, World…) | IN numa linha da lista a torna ativa; nas escolhas, IN escolhe o datablock ou "New" cria um | — | ✔ | ✔ |
+
+## Deck D (lado direito): mesa de corte
+
+Desde 0.1.72 (epic direction, tarefa 2). Um **plano** é um marcador da timeline
+ligado a uma câmera (o corte de câmera do próprio Blender): vai do marcador até o
+quadro antes do próximo (o último, até o fim da cena). A **câmera em preparo** é a
+câmera escolhida no SMC-PAD (toque num pad do banco 2). Vale em Object e Edit.
+
+| # | Controle | Ação | LED | Object | Edit |
+|---|---|---|---|---|---|
+| 33d1 | OUT | o plano atual **termina neste quadro** (o próximo corte vai para o quadro seguinte; no último plano, o fim da cena). Não apaga nada | aceso 1 s se funcionou | ✔ | ✔ |
+| 33d2 | IN | o plano atual **começa neste quadro** (o marcador dele vem para cá, sem passar dos vizinhos) | aceso 1 s se funcionou | ✔ | ✔ |
+| 33d3 | PLAY/PAUSE | play / pause do Blender (parar deixa o quadro onde está) | aceso tocando | ✔ | ✔ |
+| 33d4 | CUE | volta ao início do plano atual | aceso no primeiro quadro de um plano | ✔ | ✔ |
+| 33d5 | RE | loop do plano: o intervalo de preview da cena = o plano atual, e acompanha quando o quadro vai para outro plano; de novo: desliga (desligar o preview no Blender também desliga) | pisca com o loop ligado | ✔ | ✔ |
+| 33d6 | 1 / 2 | plano anterior / seguinte (o início dele); nada depois do último ou antes do primeiro | — | ✔ | ✔ |
+| 33d7 | 3 | **corta aqui** para a câmera em preparo (um corte já neste quadro troca de câmera; um marcador sem câmera aqui ganha a câmera). Sem câmera em preparo: nada, o painel diz por quê | aceso enquanto há câmera em preparo; aceso 1 s ao cortar | ✔ | ✔ |
+| 33d8 | 4 | 1º toque arma apagar o corte que abre o plano atual (o plano junta com o anterior); 2º toque apaga. Desarma em 5 s ou com qualquer outra tecla | pisca rápido armado; aceso 2 s depois de apagar | ✔ | ✔ |
+| 33d9 | Platter direito | anda na timeline quadro a quadro (4 pulsos por quadro, ~100 quadros por volta); para o play | — | ✔ | ✔ |
+| 33d10 | SHIFT + platter direito | anda plano a plano (~14 pulsos por plano) | — | ✔ | ✔ |
+| 33d11 | SYNC, CUP | livres | — | | |
+
+Cada mudança nos planos (IN, OUT, 3, 4, RE) é um passo de undo.
 
 ## Decks B e D (direito)
 
@@ -113,9 +136,9 @@ ação funciona; "—" = sem efeito nesse modo.
 
 | # | Controle |
 |---|---|
-| 43 | Platter direito com o deck D, ou com o deck B e o menu fechado |
+| 43 | Platter direito com o deck B e o menu fechado |
 | 44 | A, B e D FILTER; knobs HI, MID, LOW |
-| 45 | Deck A: RE e os outros SHIFT; deck B exceto IN, OUT, platter e VINYL MODE; deck D exceto VINYL MODE e OUT |
+| 45 | Deck A: RE e os outros SHIFT; deck B exceto IN, OUT, platter e VINYL MODE; deck D: SYNC, CUP e os outros SHIFT |
 | 47 | Deck C: SHIFT + os outros botões |
 
 ## Arduino Micro (controles globais, sem LEDs)

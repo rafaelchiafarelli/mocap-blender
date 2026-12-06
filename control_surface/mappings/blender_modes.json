@@ -1333,24 +1333,99 @@
    }
   },
   {
-   "control": "OUT R/D",
+   "control": "PLATTER R/D",
+   "event": "cw",
+   "action": "frame_jog",
+   "args": {
+    "pulses": 1
+   }
+  },
+  {
+   "control": "PLATTER R/D",
+   "event": "ccw",
+   "action": "frame_jog",
+   "args": {
+    "pulses": -1
+   }
+  },
+  {
+   "control": "PLATTER R/D+SHIFT",
+   "event": "cw",
+   "action": "shot_jog",
+   "args": {
+    "pulses": 1
+   }
+  },
+  {
+   "control": "PLATTER R/D+SHIFT",
+   "event": "ccw",
+   "action": "shot_jog",
+   "args": {
+    "pulses": -1
+   }
+  },
+  {
+   "control": "PLAY/PAUSE R/D",
    "event": "press",
-   "action": "delete_confirm",
-   "when": {
-    "add_menu": false,
-    "props_menu": false,
-    "delete_armed": true
-   },
-   "flash_ms": 2000
+   "action": "play_toggle"
+  },
+  {
+   "control": "CUE R/D",
+   "event": "press",
+   "action": "shot_start_go"
+  },
+  {
+   "control": "IN R/D",
+   "event": "press",
+   "action": "shot_start_here",
+   "flash_ms": 1000
   },
   {
    "control": "OUT R/D",
    "event": "press",
-   "action": "delete_arm",
-   "when": {
-    "add_menu": false,
-    "props_menu": false
+   "action": "shot_end_here",
+   "flash_ms": 1000
+  },
+  {
+   "control": "RE R/D",
+   "event": "press",
+   "action": "shot_loop_toggle"
+  },
+  {
+   "control": "1 R/D",
+   "event": "press",
+   "action": "shot_step",
+   "args": {
+    "delta": -1
    }
+  },
+  {
+   "control": "2 R/D",
+   "event": "press",
+   "action": "shot_step",
+   "args": {
+    "delta": 1
+   }
+  },
+  {
+   "control": "3 R/D",
+   "event": "press",
+   "action": "cut_here",
+   "flash_ms": 1000
+  },
+  {
+   "control": "4 R/D",
+   "event": "press",
+   "action": "cut_delete_confirm",
+   "when": {
+    "cut_armed": true
+   },
+   "flash_ms": 2000
+  },
+  {
+   "control": "4 R/D",
+   "event": "press",
+   "action": "cut_delete_arm"
   }
  ],
  "indicators": [
@@ -1822,20 +1897,46 @@
    "off_ms": 150
   },
   {
-   "control": "OUT R/D",
-   "state": "delete_armed",
-   "equals": true,
-   "led": "blink",
-   "on_ms": 150,
-   "off_ms": 150
-  },
-  {
    "control": "CUP L/A",
    "state": "cursor_pick",
    "equals": true,
    "led": "blink",
    "on_ms": 200,
    "off_ms": 200
+  },
+  {
+   "control": "PLAY/PAUSE R/D",
+   "state": "playing",
+   "equals": true,
+   "led": "on"
+  },
+  {
+   "control": "RE R/D",
+   "state": "shot_loop",
+   "equals": true,
+   "led": "blink",
+   "on_ms": 200,
+   "off_ms": 200
+  },
+  {
+   "control": "4 R/D",
+   "state": "cut_armed",
+   "equals": true,
+   "led": "blink",
+   "on_ms": 150,
+   "off_ms": 150
+  },
+  {
+   "control": "3 R/D",
+   "state": "preview_ready",
+   "equals": true,
+   "led": "on"
+  },
+  {
+   "control": "CUE R/D",
+   "state": "at_shot_start",
+   "equals": true,
+   "led": "on"
   }
  ],
  "status": [

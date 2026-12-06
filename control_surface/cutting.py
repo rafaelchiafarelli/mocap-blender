@@ -104,12 +104,10 @@ def shot_start_go():
 
 
 def play_toggle():
-    """PLAY/PAUSE on deck D: Blender's play / pause (the frame stays where it stops)."""
+    """PLAY/PAUSE on deck D: Blender's play / pause (`screen.animation_play` toggles; a
+    stop leaves the frame where it is)."""
     from . import blender_glue
-    if bpy.context.screen is not None and bpy.context.screen.is_animation_playing:
-        _stop_playback()
-    else:
-        blender_glue.run_operator("screen.animation_play", {})
+    blender_glue.run_operator("screen.animation_play", {})
     return {"FINISHED"}
 
 
@@ -277,6 +275,13 @@ def shot_range():
     return "—" if r is None else f"{r[0]}–{r[1]}"
 
 
+def at_shot_start():
+    """The frame is a shot's first frame (CUE on deck D lights, like a DJ's cue point)."""
+    sc = _scene()
+    r = shots.loop_range(current_shots(sc), sc.frame_current) if sc else None
+    return r is not None and sc.frame_current == r[0]
+
+
 def _name(obj):
     return obj.name if obj is not None else "NONE"
 
@@ -288,6 +293,8 @@ STATES = {
     "shot_range": shot_range,
     "on_air": lambda: _name(on_air_camera()),
     "preview_camera": lambda: _name(preview_camera()),
+    "preview_ready": lambda: preview_camera() is not None,
+    "at_shot_start": lambda: at_shot_start(),
 }
 
 ACTIONS = {

@@ -446,7 +446,7 @@ Blender state → LED messages to the controller.
   Blender's timeline, merged into `blender_glue.ACTIONS` / `STATES` / `ACTION_LABELS`
   (`cutting.ACTIONS` …): `frame_jog(pulses)` (`FRAME_PULSES` 4 a frame, stops the
   playback), `shot_jog(pulses)` (~14 a shot), `shot_step(delta)`, `shot_start_go()`,
-  `play_toggle()` (`screen.animation_play`, or `_stop_playback` while playing),
+  `play_toggle()`,
   `shot_start_here()`, `shot_end_here()`, `cut_here(camera="")` (a marker bound to the
   camera — empty: `preview_camera()` — at the current frame; a marker already there is
   rebound, named after the camera if it was unbound; also sets `scene.camera`),
@@ -460,7 +460,8 @@ Blender state → LED messages to the controller.
   (`targets.pinned("m_vave_smc_pad")`), read from the .blend, not from the device
   (decision D3); `on_air_camera()`: the current shot's camera, else `scene.camera`.
   States `shot_loop`, `cut_armed`, `shot`, `shot_range`, `on_air`, `preview_camera`
-  (a name or NONE).
+  (a name or NONE), `preview_ready`, `at_shot_start` (task 2's LEDs).
+  `play_toggle()` runs `screen.animation_play`, which toggles.
 - `knob_select.py` — `pick(n, anchor, value)`: the object index for a
   centre-tap knob's position, proportional (the travel is split evenly over
   the objects; the ends land on the last/first). Pure.
@@ -588,7 +589,7 @@ Blender state → LED messages to the controller.
       vertex pick, the armed delete — then `ed.undo`/`ed.redo` with the
       window in the context; from the timer they work with nothing held,
       probed 2026-11-29, and fail their poll in `blender -b`). States
-      `shading`, `xray`, `playing`, `local_view`, `key_interpolation`,
+      `shading`, `xray`, `playing` (`_playing`: the context screen, else the first 3D View's window's — the timer has none), `local_view`, `key_interpolation`,
       `key_easing` (for the overlay; the board has no LEDs);
     - `orbit_selection_toggle()` flips Orbit Around Selection. Actions, not
       `wm.context_set_enum`/`wm.context_toggle`: those return
@@ -713,6 +714,16 @@ Blender state → LED messages to the controller.
     `step`; SYNC L/A → `cursor_save`, OUT L/A → `cursor_out` (both `when`
     cursor_moving; OUT blinks 200/200 ms while it is true; SYNC lit while
     `cursor_changed`, and blinks 3 times when it records, task 57).
+  - **Deck D, the cutting desk** (epic direction, task 2, 0.1.72; replaces
+    dj-tech task 60's Edit Mesh plan): right platter → `frame_jog` ±1
+    pulse, SHIFT + platter → `shot_jog`; PLAY/PAUSE → `play_toggle` (lit
+    while `playing`), CUE → `shot_start_go` (lit while `at_shot_start`), IN
+    → `shot_start_here`, OUT → `shot_end_here` (both `flash_ms` 1000; deck
+    D's OUT no longer arms the delete, and it disarms it like any other key:
+    `blender_glue.on_event`), RE → `shot_loop_toggle` (blinks while
+    `shot_loop`), 1 / 2 → `shot_step` −1 / +1, 3 → `cut_here` (lit while
+    `preview_ready`), 4 → `cut_delete_arm`, then with `cut_armed` →
+    `cut_delete_confirm` (blinks 150/150 armed). In every mode.
   - **VINYL MODE by side, not by deck** (task 46, Rafael 2026-11-22: the
     button sits apart from the deck buttons): left (L/A, L/C) →
     `snap_cycle` in every mode (task 45), LED on for `snap_mode` grid,

@@ -1,6 +1,6 @@
 # control_surface — software specification
 
-State: version 0.1.71, 2026-12-06. This page describes what the add-on does
+State: version 0.1.72, 2026-12-06. This page describes what the add-on does
 and how it is built. What each button does today, in one table, is in
 [`../README.md`](../README.md) and, in Portuguese, in
 [`../acoes-4mix.md`](../acoes-4mix.md). The file-by-file as-built notes are in
@@ -239,7 +239,9 @@ mapping's toggles), usable in `when` and in indicators:
 | `grab_changed`, `cursor_changed` | true/false: the grab (or the vertex pick) is away from its record — SYNC lit (task 57) | `grab.changed()`, deck A |
 | `scale_mode`, `rotate_mode` | OFF, ARMED, RUNNING | `grab.py` |
 | `cage`, `sync_mode` | true/false; off, on, blink | `grab.py` |
-| `delete_armed` | true/false | first OUT press (any deck, no menu open) |
+| `delete_armed` | true/false | first OUT press (decks A–C, no menu open) |
+| `shot`, `shot_range`, `on_air`, `preview_camera` | "3 / 12", "168–262", camera names or NONE | `cutting.py` (shots = camera markers) |
+| `shot_loop`, `cut_armed`, `preview_ready`, `at_shot_start`, `playing` | true/false | `cutting.py`; `playing`: the 3D View's screen |
 | `adjusting`, `adjust_active` | operator id / NONE; true/false | `adjust.py` |
 | `mesh_select_mode` | VERT, EDGE, FACE, NONE | Edit Mode tool settings |
 | `add_menu`, `props_menu`, `props_editing` | true/false | the menus |
@@ -308,12 +310,12 @@ grab or the vertex pick).
   turn is ±90° from there (task 56; before, it snapped to absolute
   0/90/180/270°); the third press leaves the 90° mode where it is.
 - **Clear / Apply / Delete**: CUP/CUE/PLAY clear location/rotation/scale,
-  with SHIFT apply them. **Delete**: with no menu open, OUT on any deck arms
-  the delete (all four OUT LEDs blink fast), a second OUT on any deck deletes
+  with SHIFT apply them. **Delete**: with no menu open, OUT on decks A–C arms
+  the delete (their OUT LEDs blink fast), a second OUT on one of them deletes
   (objects; in Edit Mode by the select mode); it disarms after 5 s, on any
   other key of any deck, on a change of selection or mode, or with another
   tool. With a menu open, OUT on deck A/B drives the menu
-  and OUT on C/D does nothing.
+  and OUT on C does nothing. Deck D's OUT ends a shot (§9.7c) and disarms.
 - **Edit Mode tools**: CUP extrude (then a grab along the normal), CUE inset,
   PLAY bevel, SHIFT+CUP loop cut (`adjust.py`: the platter changes the value
   and the operator is re-run from a copy of the mesh), SHIFT+CUE subdivide,
@@ -458,6 +460,20 @@ never the selection; hold stores the selected object (or empties the pad); doubl
 camera sets the scene's camera; two pads held are both pinned. Looks are written to the
 device every 100 ms if they changed. Only the banks with rules, in the rules' preset, are
 written; the rest keeps what the device has. Pads are stored in the scene.
+
+### 9.7c Deck D: the cutting desk (epic direction, tasks 1–2)
+
+A shot is a timeline marker bound to a camera, Blender's own camera switching: it runs
+from its marker to the frame before the next bound marker (the first from the scene's
+start, the last to its end); unbound markers are not shots. The rules are pure
+(`shots.py`), the commands in `cutting.py`. Deck D: the right platter walks frames (4
+pulses each; SHIFT: shots, ~14 pulses each), PLAY/PAUSE plays, CUE goes to the shot's
+start, IN / OUT move the shot's start / end to the current frame (never past a
+neighbour's cut; the last shot's end is the scene's end), RE loops the shot (the
+preview range follows the shot the frame is in, from the timer), 1 / 2 go to the
+previous / next shot, 3 cuts here to the camera in preparation, 4 twice deletes the cut
+that starts the shot. The camera in preparation is the one camera among the SMC-PAD's
+pins, read from the .blend (decision D3). Every change pushes one undo step.
 
 ### 9.8 Overlay and device windows (multi-device tasks 10, 13)
 

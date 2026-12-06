@@ -121,7 +121,7 @@ STATES = {
     "view_axis": _view_axis, "orbit_selection": _orbit_selection,
     # Arduino Micro (multi-device task 1): shown by the overlay, no LEDs
     "shading": lambda: _shading(), "xray": lambda: _xray(),
-    "playing": lambda: bool(bpy.context.screen and bpy.context.screen.is_animation_playing),
+    "playing": lambda: _playing(),
     "local_view": lambda: bool(_view3d() and _view3d()[1].spaces.active.local_view),
     "key_interpolation": lambda: _key_interpolation(), "key_easing": lambda: _key_easing(),
     # floating windows and overlay (multi-device tasks 10, 13)
@@ -562,7 +562,8 @@ AXIS_OFF_KEYS = ("CUP L/A", "CUE L/A", "PLAY/PAUSE L/A")  # with or without SHIF
 
 def on_event(cid, event):
     """Every decoded event of the owning Blender, before its bindings: any key
-    other than an OUT (on any deck, platter touches excepted) disarms the delete;
+    other than an OUT of decks A–C (platter touches excepted; deck D's OUT ends a
+    shot, epic direction) disarms the delete;
     deck A's CUP / CUE / PLAY/PAUSE end the cursor grab where it is (task 51;
     task 56: the grab, before the axis); deck A's IN (the Add menu) ends it and
     the vertex pick (task 54)."""
@@ -572,7 +573,8 @@ def on_event(cid, event):
     if event == "press" and cid == "IN L/A":  # the Add menu interrupts the 3D cursor (task 54)
         _cursor_grab_end()
         _pick = None
-    if (_delete_armed is not None and event == "press" and not cid.startswith("OUT ")
+    if (_delete_armed is not None and event == "press"
+            and (not cid.startswith("OUT ") or cid.startswith("OUT R/D"))  # deck D's OUT ends a shot
             and not cid.endswith(" touch")):
         _delete_disarm()
     cutting.on_event(cid, event)  # any other key disarms deck D's cut delete (epic direction)
@@ -743,6 +745,12 @@ def shading_cycle():
     i = SHADINGS.index(sh.type) if sh.type in SHADINGS else 0
     sh.type = SHADINGS[(i + 1) % len(SHADINGS)]
     return {"FINISHED"}
+
+
+def _playing():
+    """Playback runs (the timer has no screen in its context: the 3D View's window's)."""
+    scr = bpy.context.screen or (_view3d()[0].screen if _view3d() else None)
+    return bool(scr is not None and scr.is_animation_playing)
 
 
 def _stop_playback():

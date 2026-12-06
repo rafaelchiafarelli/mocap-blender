@@ -383,8 +383,9 @@ stand-in gaps (task 39).
 - **Not seen on the hardware yet:** the encoder LED (note 1F).
 - **Open question:** does the 4-Mix pause its input for a few seconds after a
   manufacturer SysEx? A button-press test with `probe_sysex.py` would tell.
-- **To define:** the right platter outside the Properties menu, deck D, and
-  most of decks A and B.
+- **To define:** the right platter outside the Properties menu on deck B,
+  deck D's SYNC and CUP (deck D is the cutting desk since 0.1.72, epic
+  direction), and most of decks A and B.
 - **Mapping file:** it lives inside the add-on, so changing it means rebuild
   and reinstall. An external file plus a Reload button is the next
   convenience.
