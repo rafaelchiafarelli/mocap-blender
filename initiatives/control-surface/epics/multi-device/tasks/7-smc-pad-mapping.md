@@ -1,6 +1,6 @@
 ## 7. SMC-PAD mapping: the scene's objects
 
-- **Status:** planned; task 17 done. **Split (2026-12-03): this task = the pads of banks 1–6; knobs = task 18; modifiers bank = task 19.** To revise before starting (2026-12-03): PAD BANK
+- **Status:** in progress (2026-12-03, branch `7-smc-pad-pads`, 0.1.69; 0.1.70 with fix 0000fc, 2026-12-06): pads built and tested on a fake device; open: Rafael's run on the SMC-PAD. Task 17 done. **Split (2026-12-03): this task = the pads of banks 1–6; knobs = task 18; modifiers bank = task 19.** To revise before starting (2026-12-03): PAD BANK
   and KNOB BANK send no message (the notes / CCs change instead), five buttons send (◀ ▶ PLAY PAUSE REC).
 - **Depends on:** tasks 4 (profile, done over USB), 6 (pinned targets, done) and 17 (device state: colours, knob mode, bank).
 - **Contract:**
@@ -98,3 +98,23 @@ modifiers bank. Each is usable alone, and (a) comes first.
 **Still open (tasks 18, 19):** 4. what is OUT on a
 knob: leave the tool, go back to the value before, something else? 5. the modifiers
 of bank 7; 6. PAUSE and PLAY as above?
+
+## Hardware run 2026-12-06 (0.1.70, Rafael) — rules to revise before going on
+
+- Step 1 (hold 0.5 s stores) worked. Step 2 "did not work": the log shows the
+  taps arrived (bank 5, note 68); tap only sets the controller's target
+  ("acts on"), it does not select, which is not what Rafael expects.
+- Rafael: **hold 0.5 s makes no sense; one tap should already select.**
+  Proposed (not yet answered): tap on an empty pad stores the selection, tap on
+  a full pad selects its object, REC held + tap replaces / empties, double tap
+  on a camera = scene camera.
+- Stored look: weak steady white is fine for now; **weak blinking is more
+  interesting**. Open: blinking means "keyframe on this frame" today, so the
+  keyframe needs another sign.
+- **Banks must not be the operator's job** (too much to remember). Proposed:
+  no roles per bank, the colour tells the kind, the add-on keeps the bank
+  (writing the pad bank from the host is untested), ◀ ▶ as pages if ever
+  needed.
+- Rafael asked about the "actions panel": probably the floating window per
+  device (task 13; the SMC-PAD has a mockup but no layout and no task). To
+  confirm with him.

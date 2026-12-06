@@ -196,6 +196,92 @@ assert blender_glue._fcurves(monkey), s.engine.last_error
 targets.pin_selection("arduino_micro")
 bpy.data.objects.remove(monkey)
 assert targets.pinned("arduino_micro") == [] and targets.missing("arduino_micro") == 1
+
+# The SMC-PAD's pads (multi-device task 7) on a fake device: store, target, camera, missing.
+import time  # noqa: E402
+
+from control_surface import pad_objects  # noqa: E402
+from control_surface.tests.fake_smc_pad import Device  # noqa: E402
+
+
+class PadOut(FakeOut):
+    def __init__(self):
+        super().__init__()
+        self.dev = Device()
+        self.dev.g[6], self.dev.g[7] = 0, 0
+
+    def send_sysex(self, m):
+        self.dev.send(m)
+        while self.dev.out:
+            sp_session[0].sysex_queue.put(self.dev.out.pop(0)) if sp_session else None
+
+
+PAD = "m_vave_smc_pad"
+sp_session, pout, pin_ = [], PadOut(), FakeIn()
+ps = blender_glue.connect(mapping_path=blender_glue.HERE / "mappings" / "m_vave_smc_pad.json",
+                          midi_in=pin_, midi_out=pout, intro=False)
+sp_session.append(ps)
+
+
+def pump(seconds):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        ps.tick()
+        time.sleep(0.002)
+
+
+def pad(note, held=0.05):
+    ps.queue.put((0x99, note, 80))
+    pump(held)
+    ps.queue.put((0x89, note, 64))
+    pump(0.1)
+
+
+pump(3)
+assert ps.pad.ready and ps.pad.preset == 0, ps.status
+bpy.ops.object.select_all(action="DESELECT")
+cam = bpy.data.objects.new("Cam", bpy.data.cameras.new("Cam"))
+cam2 = bpy.data.objects.new("Cam2", bpy.data.cameras.new("Cam2"))
+for o in (cam, cam2):
+    bpy.context.collection.objects.link(o)
+cube.select_set(True)
+bpy.context.view_layer.objects.active = cube
+pad(4, 0.7)  # hold: store the cube in bank 1, pad 1
+assert pad_objects.stored(PAD, 0, 0) == cube, ps.engine.last_error
+bpy.ops.object.select_all(action="DESELECT")
+pad(5)  # an empty pad says so
+assert "empty" in ps.engine.last_error
+pad(4)
+assert targets.pinned(PAD) == [cube] and not cube.select_get()  # the target, not the selection
+pout.dev.g[6] = 1  # the cameras' bank
+cam.select_set(True)
+bpy.context.view_layer.objects.active = cam
+pad(20, 0.7)
+assert pad_objects.stored(PAD, 0, 16) == cam
+cam.select_set(False)
+cube.select_set(True)
+bpy.context.view_layer.objects.active = cube
+pad(21, 0.7)  # a mesh is refused in the cameras' bank
+assert "does not take" in ps.engine.last_error and pad_objects.stored(PAD, 0, 17) is None
+bpy.context.scene.camera = cam2
+pad(20)
+pad(20)  # double tap: the scene's camera
+assert bpy.context.scene.camera == cam and targets.pinned(PAD) == [cam]
+cam.keyframe_insert("location", frame=bpy.context.scene.frame_current)
+assert blender_glue.has_key(cam)
+bpy.context.scene.frame_set(bpy.context.scene.frame_current + 1)
+assert not blender_glue.has_key(cam)
+bpy.data.objects.remove(cam)
+pump(0.3)
+assert ps.board.info(16) == {"kind": "missing"} and pad_objects.stored(PAD, 0, 16) is None
+pad(20)
+assert "empty" in ps.engine.last_error
+bpy.ops.object.select_all(action="DESELECT")
+pad(20, 0.7)  # nothing selected: emptied
+assert ps.board.info(16) is None
+blender_glue.disconnect(ps.key)
+assert bytes(pout.dev.image) == bytes(Device().image) and pout.dev.g[10] == 2, "not given back"
+assert pin_.closed and pout.closed
 control_surface.unregister()
 assert fin.closed and fout.closed and not blender_glue._sessions
 

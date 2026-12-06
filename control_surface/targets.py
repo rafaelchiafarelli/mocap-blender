@@ -47,13 +47,18 @@ def missing(device):
 
 def pin_selection(device):
     """Replace a device's pins with the selected objects (the active one first)."""
-    clear(device)
     ctx = bpy.context
     objs = list(ctx.selected_objects)
     act = ctx.view_layer.objects.active
     if act in objs:
         objs.remove(act)
         objs.insert(0, act)
+    return pin(device, objs)
+
+
+def pin(device, objs):
+    """Replace a device's pins with these objects."""
+    clear(device)
     for obj in objs:
         p = _pins().add()
         p.device, p.object = device, obj

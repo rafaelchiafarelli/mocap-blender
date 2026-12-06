@@ -1,6 +1,6 @@
 # control_surface — software specification
 
-State: version 0.1.68, 2026-12-03. This page describes what the add-on does
+State: version 0.1.70, 2026-12-06. This page describes what the add-on does
 and how it is built. What each button does today, in one table, is in
 [`../README.md`](../README.md) and, in Portuguese, in
 [`../acoes-4mix.md`](../acoes-4mix.md). The file-by-file as-built notes are in
@@ -56,10 +56,10 @@ See `01-components.drawio` and `02-classes.drawio`.
 | Layer | Modules | Depends on |
 |---|---|---|
 | Controller I/O | `winmm.py` | WinMM |
-| Pure core (no `bpy`, unit-tested) | `profile.py`, `engine.py`, `leds.py`, `knob_select.py`, `oswindow.py`, `smc_pad.py` | nothing but the standard library |
+| Pure core (no `bpy`, unit-tested) | `profile.py`, `engine.py`, `leds.py`, `knob_select.py`, `oswindow.py`, `smc_pad.py`, `pads.py` | nothing but the standard library |
 | Blender glue | `blender_glue.py` (a Session per device, one timer, STATES, ACTIONS, panel, operators) | the core, `bpy` |
-| Tools | `grab.py`, `snap.py`, `adjust.py`, `add_menu.py`, `props_menu.py`, `menu_window.py`, `targets.py` | `bpy`, `bmesh`, `numpy` |
-| Data | `devices/dj_tech_4mix.json`, `mappings/blender_modes.json`; `devices/arduino_micro.json`, `mappings/arduino_micro.json`; `devices/m_vave_smc_pad.json`, `devices/m_vave_smc_mixer.json` (no mappings yet) | — |
+| Tools | `grab.py`, `snap.py`, `adjust.py`, `add_menu.py`, `props_menu.py`, `menu_window.py`, `targets.py`, `pad_objects.py` | `bpy`, `bmesh`, `numpy` |
+| Data | `devices/dj_tech_4mix.json`, `mappings/blender_modes.json`; `devices/arduino_micro.json`, `mappings/arduino_micro.json`; `devices/m_vave_smc_pad.json`, `mappings/m_vave_smc_pad.json`; `devices/m_vave_smc_mixer.json` (no mapping yet) | — |
 
 The core receives Blender and the MIDI port as callables (`send`,
 `run_operator`, `read_state`, `clock_ms`, `run_action`), so the whole
@@ -449,6 +449,15 @@ added object's settings, the menus, the vertex pick, an armed delete:
 context (they fail their poll without a window, e.g. in `blender -b`).
 Encoders: one step per 4 net messages (§6), so turn slowly; the firmware
 loses pulses on fast spins (multi-device task 14).
+
+### 9.7b SMC-PAD: pads as objects (multi-device task 7)
+
+The rules are data, in `mappings/m_vave_smc_pad.json` (`pads`); the ones in force are
+listed in `acoes-smc-pad.md`. A tap makes the pad's object the device's pin (§ targets),
+never the selection; hold stores the selected object (or empties the pad); double tap on a
+camera sets the scene's camera; two pads held are both pinned. Looks are written to the
+device every 100 ms if they changed. Only the banks with rules, in the rules' preset, are
+written; the rest keeps what the device has. Pads are stored in the scene.
 
 ### 9.8 Overlay and device windows (multi-device tasks 10, 13)
 

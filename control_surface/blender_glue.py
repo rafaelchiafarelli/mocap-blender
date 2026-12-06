@@ -15,7 +15,7 @@ from pathlib import Path
 import bpy
 from mathutils import Matrix, Vector
 
-from . import add_config, add_menu, adjust, grab, grid_sizes, knob_select, menu_window, props_menu, smc_pad, snap, surface_windows, targets, tour, trace
+from . import add_config, add_menu, adjust, grab, grid_sizes, knob_select, menu_window, pad_objects, pads, props_menu, smc_pad, snap, surface_windows, targets, tour, trace
 
 grab.END_TOOLS_HOOKS.append(adjust.end)
 from .engine import Engine, Mapping
@@ -842,6 +842,22 @@ def _fcurves(obj):
     return list(bag.fcurves) if bag else []
 
 
+def has_key(obj):
+    """The object has a keyframe on the current frame."""
+    frame = bpy.context.scene.frame_current
+    for fc in _fcurves(obj):
+        points, low, high = fc.keyframe_points, 0, len(fc.keyframe_points)
+        while low < high:  # the keys are sorted; a capture has thousands
+            mid = (low + high) // 2
+            if points[mid].co.x < frame - 0.5:
+                low = mid + 1
+            else:
+                high = mid
+        if low < len(points) and points[low].co.x < frame + 0.5:
+            return True
+    return False
+
+
 def _key_editor_open():
     wm = bpy.context.window_manager
     return any(a.type in KEY_EDITORS for w in (wm.windows if wm else ()) for a in w.screen.areas)
@@ -1144,6 +1160,11 @@ class Session:
         mapping = Mapping.load(mapping_path)
         profile = Profile.load(HERE / "devices" / f"{mapping.device}.json")
         mapping.validate(profile, set(STATES), set(ACTIONS))
+        rules = None
+        if "pads" in mapping.data:  # task 7: checked before any port is opened
+            if profile.state != "smc_pad":
+                raise pads.RulesError("pads: this device has none")
+            rules = pads.Rules(mapping.data["pads"])
         self.port_names = ("", "")
         self.sysex_queue = queue.SimpleQueue()
         if midi_in is None or midi_out is None:
@@ -1216,7 +1237,12 @@ class Session:
         self.device = profile.device
         self.status = f"Connected: {profile.device}"
         # The device keeps settings (colours, knob modes): task 17.
-        self.pad = smc_pad.SmcPad(midi_out.send_sysex) if profile.state == "smc_pad" else None
+        self.pad = self.pads = self.board = None
+        if profile.state == "smc_pad":
+            self.pad = smc_pad.SmcPad(midi_out.send_sysex, rules.preset if rules else 0)
+        if rules:
+            self.board = pad_objects.Board(device, rules, has_key)
+            self.pads = pads.Pads(rules, self.pad, self._pad_do, self.board.info)
 
     def _log(self, kind, m, extra=""):
         if self.debug is None:
@@ -1268,6 +1294,8 @@ class Session:
                 break
             self._log("IN", msg)
             trace.write(f"IN {self.key} {msg[0]:02X} {msg[1]:02X} {msg[2]:02X}")
+            if self.pads is not None and self.engine.active:
+                self.pads.message(*msg, int(time.monotonic() * 1000))
             self.engine.handle(*msg)
         if self.engine.active:
             try:
@@ -1282,7 +1310,15 @@ class Session:
         self.engine.update()
         if self.pad is not None:
             self._pad_tick()
+            if self.pads is not None and self.engine.active and bpy.context.scene is not None:
+                self.board.refresh()
+                self.pads.tick(int(time.monotonic() * 1000))
             self.status = f"Connected: {self.device}" + ("" if self.pad.ready else f" ({self.pad.status})")
+
+    def _pad_do(self, action, slots):
+        self.board.do(action, slots)
+        self.engine.last_error = self.board.error
+        self.board.refresh()
 
     def _pad_tick(self):
         """The device's settings; on standby it only listens (another Blender owns it)."""
@@ -1376,7 +1412,8 @@ def binding_label(b):
 
 # Several control surfaces at once (multi-device task 2): one Session per
 # connected mapping, keyed by the mapping's file name; one timer ticks them all.
-MAPPINGS = (HERE / "mappings" / "blender_modes.json", HERE / "mappings" / "arduino_micro.json")
+MAPPINGS = (HERE / "mappings" / "blender_modes.json", HERE / "mappings" / "arduino_micro.json",
+            HERE / "mappings" / "m_vave_smc_pad.json")
 _sessions = {}   # mapping file stem -> Session
 _status = {}     # mapping file stem -> status text of a mapping not connected (last error)
 _current = None  # the Session whose tick is running (actions read its scales)
@@ -1635,6 +1672,7 @@ CLASSES = grab.CLASSES + menu_window.CLASSES + (CONTROLSURFACE_OT_cursor_to_mous
 
 def register():
     targets.register()
+    pad_objects.register()
     for c in CLASSES:
         bpy.utils.register_class(c)
     surface_windows.register()
@@ -1651,4 +1689,5 @@ def unregister():
     menu_window.close()  # release the ports, or they stay locked until Blender quits
     for c in reversed(CLASSES):
         bpy.utils.unregister_class(c)
+    pad_objects.unregister()
     targets.unregister()

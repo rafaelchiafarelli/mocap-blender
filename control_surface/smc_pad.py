@@ -117,6 +117,7 @@ class SmcPad:
         self._written = {}             # address -> bytes we last wrote
         self._looks = {}               # (preset, slot) -> (look, since ms)
         self.globals = None
+        self.reads = 0  # globals replies so far
         self.ready = False
         self.gone = False
         self.status = "reading"
@@ -165,6 +166,10 @@ class SmcPad:
     @property
     def busy(self):
         return bool(self._waiting)
+
+    def poll_soon(self):
+        """Read the globals at the next chance (a pad was played: which bank is it?)."""
+        self._last_poll = None
 
     def begin_restore(self):
         """Put back everything read before; ``restored`` says when it is done."""
@@ -254,6 +259,7 @@ class SmcPad:
     def _read(self, kind, address, data):
         if kind == GLOBALS:
             self.globals = data
+            self.reads += 1
             if self._original_preset is None:
                 self._original_preset = data[PRESET]
             return
