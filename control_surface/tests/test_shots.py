@@ -71,3 +71,19 @@ def test_pulses_make_steps_and_keep_the_rest():
     assert p.add(10) == 2 and p.rest == 2
     assert p.add(-1) == 0 and p.rest == -1  # the other way starts over
     assert p.add(-3) == -1
+
+
+def test_crossfade_cuts_only_when_the_middle_is_crossed():
+    x = shots.Crossfade()
+    assert x.feed(10) is False            # first position: only the side
+    assert [x.feed(v) for v in (20, 63, 64, 65, 63, 64)] == [False] * 6  # jitter / dead band
+    assert x.feed(80) is True             # crossed to the other side
+    assert x.feed(127) is False and x.feed(60) is False
+    assert x.feed(0) is True
+
+
+def test_crossfade_starting_in_the_middle_waits_for_a_side():
+    x = shots.Crossfade()
+    assert x.feed(64) is False and x.side is None
+    assert x.feed(100) is False and x.feed(0) is True
+

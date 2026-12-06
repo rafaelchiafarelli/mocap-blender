@@ -1,6 +1,6 @@
 # control_surface — software specification
 
-State: version 0.1.72, 2026-12-06. This page describes what the add-on does
+State: version 0.1.73, 2026-12-06. This page describes what the add-on does
 and how it is built. What each button does today, in one table, is in
 [`../README.md`](../README.md) and, in Portuguese, in
 [`../acoes-4mix.md`](../acoes-4mix.md). The file-by-file as-built notes are in
@@ -472,8 +472,10 @@ start, IN / OUT move the shot's start / end to the current frame (never past a
 neighbour's cut; the last shot's end is the scene's end), RE loops the shot (the
 preview range follows the shot the frame is in, from the timer), 1 / 2 go to the
 previous / next shot, 3 cuts here to the camera in preparation, 4 twice deletes the cut
-that starts the shot. The camera in preparation is the one camera among the SMC-PAD's
-pins, read from the .blend (decision D3). Every change pushes one undo step.
+that starts the shot. The crossfader cuts like 3 when it passes the middle (task 3:
+a dead band of 54–74 is no side, so jitter never cuts; the first value only tells the
+side). The camera in preparation is the one camera among the SMC-PAD's pins, read from
+the .blend (decision D3); a cut to the camera already on air is refused. Every change pushes one undo step.
 
 ### 9.8 Overlay and device windows (multi-device tasks 10, 13)
 

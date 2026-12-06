@@ -1,4 +1,4 @@
-# SMC-PAD no Blender — regras em vigor (add-on control_surface 0.1.72)
+# SMC-PAD no Blender — regras em vigor (add-on control_surface 0.1.73)
 
 As regras ficam em `mappings/m_vave_smc_pad.json`, na parte `pads`. Mude lá e faça
 Disconnect e Connect. Uma regra errada dá um erro claro ao conectar.
@@ -22,7 +22,7 @@ Os bancos 7 e 8, e os presets 2 a 8, ficam como estão no aparelho.
 
 | Gesto | O que faz |
 |---|---|
-| **toque** | o objeto do pad vira o **alvo** (não seleciona nada) |
+| **toque** | o objeto do pad vira o **alvo** (não seleciona nada). Uma câmera alvo é a **câmera em preparo** da mesa de corte do 4-Mix (deck D: o 3 e o crossfader cortam para ela) |
 | **segurar 0,5 s** | guarda o objeto selecionado no pad; sem nada selecionado, esvazia o pad |
 | **dois toques** (banco 2) | a câmera vira a câmera da cena |
 | **dois pads apertados juntos** | os dois viram alvo |

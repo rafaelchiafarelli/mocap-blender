@@ -123,6 +123,27 @@ sc.use_preview_range = False  # turned off elsewhere
 cutting.follow()
 assert blender_glue.read_state("shot_loop") is False
 
+# the crossfader cuts to the camera in preparation when it crosses the middle (task 3)
+sc.frame_set(60)
+targets.pin(cutting.PAD_DEVICE, [c3])
+n = len(sc.timeline_markers)
+act("crossfade", value=0)      # first position: no cut
+act("crossfade", value=64)
+assert len(sc.timeline_markers) == n
+act("crossfade", value=127)    # crossed: cut to CAM_03 on 60
+assert len(sc.timeline_markers) == n + 1 and blender_glue.read_state("on_air") == "CAM_03"
+try:
+    act("crossfade", value=0)  # back: CAM_03 is already on air
+    raise AssertionError("a cut to the camera on air")
+except RuntimeError as e:
+    assert "already on air" in str(e)
+targets.clear(cutting.PAD_DEVICE)
+try:
+    act("crossfade", value=127)
+    raise AssertionError("a cut without a camera in preparation")
+except RuntimeError as e:
+    assert "no camera in preparation" in str(e)
+
 # labels for the windows
 assert blender_glue.binding_label({"action": "shot_step", "args": {"delta": 1}}) == "Next shot"
 assert blender_glue.binding_label({"action": "cut_here"}) == "Cut here"

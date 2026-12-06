@@ -1,4 +1,4 @@
-# DJ-Tech 4-Mix no Blender — ações (add-on control_surface 0.1.72)
+# DJ-Tech 4-Mix no Blender — ações (add-on control_surface 0.1.73)
 
 Atualizado em 2026-11-29 (Arduino, painel e telas). "Object" e "Edit" indicam o modo do Blender em que a
 ação funciona; "—" = sem efeito nesse modo.
@@ -109,6 +109,7 @@ câmera escolhida no SMC-PAD (toque num pad do banco 2). Vale em Object e Edit.
 | 33d9 | Platter direito | anda na timeline quadro a quadro (4 pulsos por quadro, ~100 quadros por volta); para o play | — | ✔ | ✔ |
 | 33d10 | SHIFT + platter direito | anda plano a plano (~14 pulsos por plano) | — | ✔ | ✔ |
 | 33d11 | SYNC, CUP | livres | — | | |
+| 33d12 | **Crossfader** (qualquer deck) | **corte**: passar do meio para o outro lado corta para a câmera em preparo no quadro atual (como o 3). Perto do meio não faz nada, então o tremor parado não corta. Depois de ligar, a primeira posição só diz de que lado ele está. Sem câmera em preparo, ou se ela já está no ar: nada, o painel diz por quê | — | ✔ | ✔ |
 
 Cada mudança nos planos (IN, OUT, 3, 4, RE) é um passo de undo.
 

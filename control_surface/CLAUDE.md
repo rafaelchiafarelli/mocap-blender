@@ -440,8 +440,11 @@ Blender state → LED messages to the controller.
   before the next marker, the last to the scene end; one marker per frame counts),
   `index_at`, `step` (the neighbour's start), `start_here` / `end_here` (the marker
   moves allowed between the neighbours; the last shot's end is the scene end),
-  `loop_range`, `label` ("3 / 12"), and `Pulses(per)` (platter pulses → steps, the rest
-  kept, reset on a change of direction).
+  `loop_range`, `label` ("3 / 12"), `Pulses(per)` (platter pulses → steps, the rest
+  kept, reset on a change of direction) and `Crossfade(low=54, high=74)` (task 3:
+  `feed(value)` is True when the fader passes from one side to the other; the band
+  between is no side, so CUE MIX-like jitter never cuts; the first value only tells
+  the side).
 - `cutting.py` (epic direction, task 1) — the cutting desk's actions and states on
   Blender's timeline, merged into `blender_glue.ACTIONS` / `STATES` / `ACTION_LABELS`
   (`cutting.ACTIONS` …): `frame_jog(pulses)` (`FRAME_PULSES` 4 a frame, stops the
@@ -450,6 +453,8 @@ Blender state → LED messages to the controller.
   `shot_start_here()`, `shot_end_here()`, `cut_here(camera="")` (a marker bound to the
   camera — empty: `preview_camera()` — at the current frame; a marker already there is
   rebound, named after the camera if it was unbound; also sets `scene.camera`),
+  `crossfade(value)` (task 3: on a crossing, `cut_here` to the camera in
+  preparation; none, or the one already on air → an error in the panel),
   `cut_delete_arm()` / `cut_delete_confirm()` (the marker that starts the current shot;
   armed `ARMED_S` 5 s, any other key disarms through `on_event`, called from
   `blender_glue.on_event`), `shot_loop_toggle()` (the scene's preview range = the
@@ -724,6 +729,7 @@ Blender state → LED messages to the controller.
     `shot_loop`), 1 / 2 → `shot_step` −1 / +1, 3 → `cut_here` (lit while
     `preview_ready`), 4 → `cut_delete_arm`, then with `cut_armed` →
     `cut_delete_confirm` (blinks 150/150 armed). In every mode.
+    CROSSFADER (`value`) → `crossfade` (task 3, 0.1.73).
   - **VINYL MODE by side, not by deck** (task 46, Rafael 2026-11-22: the
     button sits apart from the deck buttons): left (L/A, L/C) →
     `snap_cycle` in every mode (task 45), LED on for `snap_mode` grid,
