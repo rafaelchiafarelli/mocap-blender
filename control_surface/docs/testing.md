@@ -17,6 +17,7 @@ From the `mocap-blender` root: `pytest -q` (296 tests + 1 skipped without numpy,
 | `tests/test_grid_sizes.py` | the S2 VOL grid size choice: ends, every size reachable, hysteresis, labels |
 | `tests/test_tour.py` | the vertex walk of the deck A vertex pick (needs numpy: skipped in WSL, the same checks run in the smoke test) |
 | `tests/test_shots.py` | shots from camera markers: order, edges, steps, start / end here, loop range, platter pulses, crossfader crossing (epic direction, tasks 1, 3) |
+| `tests/test_monitor_view.py` | the cut monitor's strip, camera line, thirds and camera frame (epic direction, task 4) |
 | `tests/test_blender_smoke.py` | runs `tests/blender_smoke.py` inside the pinned Blender 5.2.2 (`-b`, skipped if G: is not mounted): registers the add-on, round trip with fake ports, unregister releases the ports, WinMM port listing; and `tests/blender_smoke_direction.py`: the cutting desk on a scene with three cameras (epic direction) |
 
 A new binding or indicator gets a test in `test_engine.py` that presses the
@@ -54,6 +55,7 @@ cd control_surface/tests/windowed
 | `check_all_bindings.py` | validation round: every binding (see above) |
 | `check_all_add_items.py` | validation round: every Add menu item (see above) |
 | `check_sync_saves_out_abandons.py` | task 56 (replaces task 55's `check_sync_confirms.py`), platter only: IN 2 2 leaves the cube at 0°, a quarter turn → 90°; a 7° turn then 2 → back to 0°, quarter → 90°; SYNC at 7°, +5°, OUT → 7° and the tool off; SYNC at 7°, 2, quarter → 97°; scale and move back to the record on OUT; the same number in a move keeps it running; deck A: axis X grab, SYNC, OUT → the recorded cursor; 1 = FREE; vertex pick SYNC / OUT; task 57: every line also logs `grab_changed` / `cursor_changed` (SYNC lit) |
+| `check_cut_monitor.py` | epic direction, task 4: the cut monitor opens split in two camera views and a strip, each view locked to its camera (on air / in preparation), both follow a cut and a new target, the loop shows, it closes; screenshots |
 | `check_delete_and_vertex_pick.py` | task 54: deck A's IN ends the cursor grab and the vertex pick, 3 does nothing with the Add menu open; through a Session with fake ports: delete expires after 5 s, another key disarms, arm on A / delete on D; CUP vertex pick walks the cube's corners; task 51: the second CUP counts only while CUP is lit (Object Mode), deck A CUP/CUE/PLAY/SHIFT+CUP end the cursor grab, SYNC keeps it; task 56: CUP during the pick does nothing, OUT puts the cursor back where the pick started |
 
 **Validation round** (task 53) — run it before handing a version over:

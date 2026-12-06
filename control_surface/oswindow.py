@@ -34,6 +34,7 @@ except (AttributeError, OSError):  # not Windows
 
 SWP_NOACTIVATE = 0x0010
 HWND_TOPMOST = -1
+HWND_NOTOPMOST = -2
 WS_EX_TOPMOST = 0x0008
 GWL_EXSTYLE = -20
 
@@ -114,14 +115,16 @@ def frame(hwnd):
 
 
 @trace.traced("oswindow.place")
-def place(hwnd, x, y, client_w, client_h):
-    """Move the window to (x, y) with a client area of client_w × client_h, always on
-    top of other programs' windows (so it shows even when Blender is behind
-    another program, which keeps the keyboard), without focusing it."""
+def place(hwnd, x, y, client_w, client_h, on_top=True):
+    """Move the window to (x, y) with a client area of client_w × client_h, without
+    focusing it; on_top: always on top of other programs' windows (so it shows even
+    when Blender is behind another program, which keeps the keyboard), else a normal
+    window (the cut monitor, epic direction task 4)."""
     if _user32 is None or not hwnd:
         return False
     dw, dh = frame(hwnd)
-    return bool(_user32.SetWindowPos(hwnd, wintypes.HWND(HWND_TOPMOST), int(x), int(y),
+    after = HWND_TOPMOST if on_top else HWND_NOTOPMOST
+    return bool(_user32.SetWindowPos(hwnd, wintypes.HWND(after), int(x), int(y),
                                      int(client_w + dw), int(client_h + dh), SWP_NOACTIVATE))
 
 

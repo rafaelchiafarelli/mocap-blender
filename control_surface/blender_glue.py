@@ -15,7 +15,7 @@ from pathlib import Path
 import bpy
 from mathutils import Matrix, Vector
 
-from . import add_config, add_menu, adjust, cutting, grab, grid_sizes, knob_select, menu_window, pad_objects, pads, props_menu, smc_pad, snap, surface_windows, targets, tour, trace
+from . import add_config, add_menu, adjust, cut_monitor, cutting, grab, grid_sizes, knob_select, menu_window, pad_objects, pads, props_menu, smc_pad, snap, surface_windows, targets, tour, trace
 
 grab.END_TOOLS_HOOKS.append(adjust.end)
 from .engine import Engine, Mapping
@@ -1635,6 +1635,8 @@ class CONTROLSURFACE_PT_panel(bpy.types.Panel):
         layout.operator(CONTROLSURFACE_OT_overlay.bl_idname, depress=surface_windows.overlay_on,
                         text="Overlay in the 3D View: " + ("on" if surface_windows.overlay_on else "off"),
                         icon="OVERLAY")
+        layout.operator(cut_monitor.CONTROLSURFACE_OT_cut_monitor.bl_idname, depress=cut_monitor.is_open(),
+                        text="Cut monitor: " + ("open" if cut_monitor.is_open() else "closed"), icon="CAMERA_DATA")
         keys = [p.stem for p in MAPPINGS] + [k for k in _sessions if k not in {p.stem for p in MAPPINGS}]
         for key in keys:
             s = _sessions.get(key)
@@ -1683,7 +1685,7 @@ class CONTROLSURFACE_PT_panel(bpy.types.Panel):
                 col.label(text=s.engine.last_error, icon="ERROR")
 
 
-CLASSES = grab.CLASSES + menu_window.CLASSES + (CONTROLSURFACE_OT_cursor_to_mouse, CONTROLSURFACE_OT_debug, CONTROLSURFACE_OT_connect, CONTROLSURFACE_OT_disconnect, CONTROLSURFACE_OT_pin, CONTROLSURFACE_OT_device_window, CONTROLSURFACE_OT_overlay, CONTROLSURFACE_PT_panel)
+CLASSES = grab.CLASSES + menu_window.CLASSES + cut_monitor.CLASSES + (CONTROLSURFACE_OT_cursor_to_mouse, CONTROLSURFACE_OT_debug, CONTROLSURFACE_OT_connect, CONTROLSURFACE_OT_disconnect, CONTROLSURFACE_OT_pin, CONTROLSURFACE_OT_device_window, CONTROLSURFACE_OT_overlay, CONTROLSURFACE_PT_panel)
 
 
 def register():
@@ -1692,9 +1694,11 @@ def register():
     for c in CLASSES:
         bpy.utils.register_class(c)
     surface_windows.register()
+    cut_monitor.register()
 
 
 def unregister():
+    cut_monitor.unregister()
     surface_windows.unregister()
     disconnect()
     grab.end_tools()
