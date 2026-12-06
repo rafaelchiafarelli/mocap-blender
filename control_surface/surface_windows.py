@@ -24,7 +24,7 @@ import gpu
 from gpu_extras.batch import batch_for_shader
 
 from . import trace, oswindow
-from .surface_view import FREE, View, apply_pads
+from .surface_view import FREE, View, apply_pads, head_lines
 
 SCREEN_PREFIX = "Control surface: "   # + the session key (mapping file stem)
 REDRAW_S = 0.1                        # the windows follow Blender's state this often
@@ -50,7 +50,7 @@ _hwnds = {}       # session key -> OS window handle
 # the 4-Mix window was being opened (deck A IN, 2026-11-29: overlay on = crash, off = no
 # crash; the crash was in C on the main thread, no Python frame).
 _lines = []        # overlay lines
-_views = {}        # session key -> {"device", "head", "sections"}
+_views = {}        # session key -> {"device", "head" (lines), "sections"}
 REFRESH_S = 0.15
 _refreshed = 0.0
 _settled = set()  # session keys whose window was sized and placed
@@ -119,15 +119,12 @@ def refresh(force=False):
             if getattr(session, "pads", None) is not None:  # the SMC-PAD (epic direction, task 5)
                 apply_pads(sections, _pad_of(session))
                 status = _pad_status(session) + status
-            head = f"{session.device}   " + "   ".join(f"{t}: {v}" for t, v in status)
             pins = targets.pinned(session.engine.mapping.device)
-            if pins:
-                head += "   acts on: " + ", ".join(o.name for o in pins)
-            if not session.engine.active:
-                head += "   (standby)"
+            head = head_lines(session.device, status, ", ".join(o.name for o in pins) if pins else "selection",
+                              not session.engine.active)
             _views[key] = {"device": session.device, "head": head, "sections": sections}
         except Exception as e:
-            _views[key] = {"device": session.device, "head": f"{session.device}: {e}", "sections": []}
+            _views[key] = {"device": session.device, "head": [f"{session.device}: {e}"], "sections": []}
 
 
 def _pad_of(session):
@@ -229,11 +226,11 @@ def _sec_h(sec):
     return TITLE_H + n * (cell_h + PAD)
 
 
-def layout_size(sections, k=1.0):
-    """Client size (w, h) in px of a device window for these sections."""
+def layout_size(sections, k=1.0, head=1):
+    """Client size (w, h) in px of a device window for these sections and `head` header lines."""
     rows = rows_of(sections)
     w = max([PAD + sum(_sec_w(s) for s in row) + GAP * (len(row) - 1) for row in rows] + [300])
-    h = HEADER_H + PAD + sum(max(_sec_h(s) for s in row) for row in rows)
+    h = HEADER_H * head + PAD + sum(max(_sec_h(s) for s in row) for row in rows)
     return int(w * k), int((h + PAD) * k)
 
 
@@ -349,7 +346,7 @@ def _tick():
 def _settle(key, session):
     hwnd = _hwnds.get(key)
     try:
-        w, h = layout_size(_view(session).sections({}), _scale())
+        w, h = layout_size(_view(session).sections({}), _scale(), len(_views.get(key, {}).get("head", [""])))
     except Exception as e:
         print(f"control_surface: {key} window size: {e}")
         w, h = 600, 300
@@ -404,10 +401,13 @@ def _draw_window():
     sections = data["sections"]
     blink_on = (int(time.monotonic() * 1000) // (BLINK_MS // 2)) % 2 == 0
     # header: the device and its status
-    _rect(shader, 0, top - HEADER_H * k, region.width, HEADER_H * k, COLORS["header"])
-    _text(font, PAD * k, top - (HEADER_H - 6) * k, _fit(font, data["head"], region.width - 2 * PAD * k),
-          COLORS["title"], 12 * k)
-    y = top - (HEADER_H + PAD) * k
+    n = len(data["head"])
+    _rect(shader, 0, top - HEADER_H * n * k, region.width, HEADER_H * n * k, COLORS["header"])
+    for i, line in enumerate(data["head"]):
+        blf.size(font, 12 * k)
+        _text(font, PAD * k, top - (HEADER_H * (i + 1) - 6) * k, _fit(font, line, region.width - 2 * PAD * k),
+              COLORS["title"], 12 * k)
+    y = top - (HEADER_H * n + PAD) * k
     for row in rows_of(sections):
         x0 = PAD * k
         for sec in row:

@@ -34,7 +34,7 @@ sys.path.insert(0, root)
 import control_surface  # noqa: E402
 
 control_surface.register()
-from control_surface import add_config, add_menu, adjust, blender_glue as g, grab, oswindow, props_menu  # noqa: E402
+from control_surface import add_config, add_menu, adjust, blender_glue as g, cutting, grab, oswindow, props_menu, targets  # noqa: E402
 
 u = ctypes.windll.user32
 _args = sys.argv[sys.argv.index("--") + 1:]
@@ -92,6 +92,14 @@ def api_mode(mode):
 EDIT = [api_mode("EDIT"), lambda: g.run_operator("mesh.select_all", {"action": "SELECT"})]
 
 
+def _one_shot():
+    """A cut to the scene's camera at the current frame (the camera in preparation = the SMC-PAD's pin)."""
+    cam = next((o for o in bpy.data.objects if o.type == "CAMERA"), None)
+    if cam is not None and not cutting.current_shots():
+        targets.pin(cutting.PAD_DEVICE, [cam])
+        cutting.cut_here()
+
+
 # state -> value -> recipe: ("send", control) or a callable; applied only if the state is not yet right
 RECIPES = {
     "object_mode": {"EDIT": EDIT,
@@ -120,17 +128,19 @@ RECIPES = {
     "props_menu": {True: [("send", "IN R/B")]},
     "add_config": {True: [lambda: add_config.run("mesh.primitive_cube_add", {"size": 0.5, "location": (4, 0, 0)})]},
     "delete_armed": {True: [("send", "OUT L/C")]},
+    "cut_armed": {True: [_one_shot, ("send", "4 R/D")]},  # deck D's cut delete needs a shot to delete
     "cursor_pick": {True: [("send", "CUP L/A"), ("send", "CUP L/A")]},
     "cursor_moving": {True: [("send", "2 L/A")]},
     "cursor_grabbing": {True: [lambda: send("3 L/A" if st["cur"]["control"].startswith("2 ") else "2 L/A")]},
 }
 ORDER = ["object_mode", "view_perspective", "view_axis", "sync_mode", "scale_mode", "rotate_mode", "cage",
          "grabbing", "grab_axis", "grab_snap", "adjusting", "adjust_active", "add_menu", "props_menu",
-         "add_config", "delete_armed", "cursor_pick", "cursor_moving", "cursor_grabbing", "tool_on"]
+         "add_config", "delete_armed", "cut_armed", "cursor_pick", "cursor_moving", "cursor_grabbing", "tool_on"]
 
 
 def reset():
     """Everything off, Object Mode, perspective, the scene back to Cube + Camera + Light."""
+    cutting._armed_until = 0.0
     for f in (grab.end_tools, adjust.end, add_config.end, add_menu.close, props_menu.close, g._delete_disarm):
         try:
             f()

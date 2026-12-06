@@ -151,7 +151,8 @@ def s9():
         h = surface_windows._hwnds.get(k)
         res[k] = {"open": surface_windows.is_open(k), "rect": oswindow.rect(h), "topmost": oswindow.topmost(h),
                   "want": surface_windows.layout_size(surface_view.View(g._sessions[k].engine, g.binding_label)
-                                                      .sections({}), surface_windows._scale())}
+                                                      .sections({}), surface_windows._scale(),
+                                                      len(surface_windows._views.get(k, {}).get("head", [""])))}
     log.append(["device windows", res])
     screenshot("window-arduino.png", surface_windows.window_of("arduino_micro"))
     screenshot("window-4mix-object.png", surface_windows.window_of("blender_modes"))

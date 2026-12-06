@@ -1,6 +1,6 @@
 # control_surface — software specification
 
-State: version 0.1.76, 2026-12-06. This page describes what the add-on does
+State: version 0.1.77, 2026-12-06. This page describes what the add-on does
 and how it is built. What each button does today, in one table, is in
 [`../README.md`](../README.md) and, in Portuguese, in
 [`../acoes-4mix.md`](../acoes-4mix.md). The file-by-file as-built notes are in
@@ -499,7 +499,8 @@ mappings, nothing drawn by hand per device:
   its channels will go here too (task 9).
 - **Device window** (the window button of a device's box): a floating
   Blender window (a Text Editor without text, drawn with `gpu`/`blf`), laid
-  out by the profile's `layout`; a header with the device and its status;
+  out by the profile's `layout`; a header with the device, its status (wrapped
+  over several lines when long) and what it acts on (pins, or "selection");
   per control its name, what it does now (the first binding whose `when`
   matches, so it follows modes, menus and tools), the SHIFT twin's label,
   the shown value, and its light: on / blinking (the LED look, or a true
@@ -512,6 +513,8 @@ The SMC-PAD's window (epic direction, task 5) shows its pads in the colours the 
 writes to the device, with the stored object's name and the bank's role, and the preset
 and bank in its header. The SMC-Mixer's window (task 6) is laid out like the device, one
 column per channel; its mapping has no bindings yet, so every control shows as free.
+The status lines (task 7): the 4-Mix's adds on air, preparing, shot, range and loop, and
+its Mixer section shows the CROSSFADER; the Arduino's adds x-ray and interpolation.
 
 ### 9.9 Two Blenders on one controller
 
