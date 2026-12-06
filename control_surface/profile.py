@@ -37,6 +37,9 @@ class Profile:
     def __init__(self, data):
         self.device = data.get("device", "")
         self.port_name_contains = data.get("port_name_contains", "")
+        # The product the USB device reports; when set, a port is opened only if
+        # it belongs to that product (usb_names, fix 0000fc).
+        self.usb_product = data.get("usb_product")
         self.controls = data["controls"]
         self.state = data.get("state")  # the module that keeps the device's settings, e.g. "smc_pad"
         self.layout = data.get("layout", {})  # how a floating window draws it (surface_view)

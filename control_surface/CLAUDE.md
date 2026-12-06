@@ -7,9 +7,9 @@ actions, and LEDs show Blender's state, whoever changed it. Plan:
 
 **Entry points:**
 - In Blender: the **DJ-Tech** tab in the 3D View sidebar (N panel), with
-  Connect / Disconnect (`blender_glue.py:1458`).
+  Connect / Disconnect (`blender_glue.py:1476`).
 - `register()` / `unregister()` in `__init__.py`.
-- Pure Python: `Profile.load` (`profile.py:95`), `Mapping.load`
+- Pure Python: `Profile.load` (`profile.py:98`), `Mapping.load`
   (`engine.py:74`), `Engine` (`engine.py:162`).
 
 **Inputs → Outputs:** a mapping (`mappings/*.json`) naming a device profile
@@ -42,11 +42,11 @@ Blender state → LED messages to the controller.
   out of the zip.
 - `profile.py` — device profile.
   - **Control types:** `button`, `absolute`, `relative`, and the output-only
-    `light` and `meter`, which are not decoded (`profile.py:62`).
-  - **Decoding:** `Profile.decode(b0, b1, b2)` (`profile.py:99`) turns a
+    `light` and `meter`, which are not decoded (`profile.py:65`).
+  - **Decoding:** `Profile.decode(b0, b1, b2)` (`profile.py:102`) turns a
     message into `(control, event)`, with event `press` / `release` / `cw` /
     `ccw` / `("value", b2)`. A relative control with a `center` gives `cw`
-    above it and `ccw` below it, whatever the speed (`profile.py:149`).
+    above it and `ccw` below it, whatever the speed (`profile.py:152`).
     Multi-device task 1 (the Arduino): a button's `press`/`release` of two
     bytes matches any velocity (press = note-on with b2 > 0); a relative
     control with `cw`/`ccw` as `[b0, b1]` pairs takes the direction from the
@@ -54,17 +54,17 @@ Blender state → LED messages to the controller.
     (a note-off is also looked up as its note-on pair). Filter settings read
     by the engine: a button's `debounce_ms`, a relative control's
     `accumulate` and `idle_ms` (validated in `Profile.__init__`).
-  - **LEDs:** `Profile.led(control)` (`profile.py:169`) gives the LED's
-    `(b0, b1)` or `None`. `all_leds()` (`profile.py:156`) lists every LED
-    address and `meters()` (`profile.py:165`) every level meter, for the
+  - **LEDs:** `Profile.led(control)` (`profile.py:172`) gives the LED's
+    `(b0, b1)` or `None`. `all_leds()` (`profile.py:159`) lists every LED
+    address and `meters()` (`profile.py:168`) every level meter, for the
     intro.
   - **Layout** (multi-device task 13): `Profile.layout`, the optional
     `layout` of the JSON (sections of cells of control ids with `{layer}`
     templates), read by `surface_view`.
-  - **Layers:** `Profile.layers` (`profile.py:78`) holds the controller's
+  - **Layers:** `Profile.layers` (`profile.py:81`) holds the controller's
     layers. A `select` layer takes the value of the last pressed control, and
     optional `channels` per value let any message on those status bytes select
-    it (checked at `profile.py:83`). A `hold` layer is true while any of its
+    it (checked at `profile.py:86`). A `hold` layer is true while any of its
     controls is held.
 - `engine.py` — the mapping format and its `validate()` (`engine.py:78`), and
   the `Engine`:
@@ -424,23 +424,36 @@ Blender state → LED messages to the controller.
 - `knob_select.py` — `pick(n, anchor, value)`: the object index for a
   centre-tap knob's position, proportional (the travel is split evenly over
   the objects; the ends land on the last/first). Pure.
+- `usb_names.py` (fix 0000fc) — which USB device a WinMM port belongs to:
+  `products()` walks cfgmgr32's present `SWD\MMDEVAPI\MIDIU_*` devices
+  (friendly name = the port name) up to the USB interface and reads its
+  bus-reported description (the product the device itself reports, e.g.
+  `SMC-PAD`, `SMC-Mixer`); `{}` off Windows. Pure: `product_of(name,
+  products)` (a name cut at 31 WCHARs matches by prefix), `accept(name,
+  product, products)` (exactly that product, so an unknown or shared name is
+  refused). `DRV_QUERYDEVICEINTERFACE` gave WinMM error 11 under Windows MIDI
+  Services (2026-12-06), hence the name lookup.
 - `winmm.py` — Windows MIDI through `winmm.dll` + `ctypes`: `list_ports()`
-  (`winmm.py:108`), `find_port()` (`winmm.py:123`), `MidiIn` (`winmm.py:136`,
-  callback on a WinMM thread) and `MidiOut` (`winmm.py:226`).
+  (`winmm.py:108`), `find_port()` (`winmm.py:123`; optional `accept(name)`
+  filter, fix 0000fc), `MidiIn` (`winmm.py:137`,
+  callback on a WinMM thread) and `MidiOut` (`winmm.py:227`).
   - **SysEx** (multi-device task 16, 0.1.67; used by a session whose profile has `state`):
     `MidiIn(..., on_sysex=f)` joins parts and calls `f(bytes)` from its own
-    thread (`winmm.py:179`), giving each of 8 buffers back after every message.
-    `MidiOut.send_sysex()` (`winmm.py:241`) queues the message and returns; a
-    thread sends (`winmm.py:264`). A failure is in `sysex_error`; once the
-    driver holds a message over 2 s, `stuck()` (`winmm.py:259`) is true and
+    thread (`winmm.py:180`), giving each of 8 buffers back after every message.
+    `MidiOut.send_sysex()` (`winmm.py:242`) queues the message and returns; a
+    thread sends (`winmm.py:265`). A failure is in `sysex_error`; once the
+    driver holds a message over 2 s, `stuck()` (`winmm.py:260`) is true and
     `send_sysex` raises.
   - Gotcha: `MidiOut.close()` waits up to 2 s for the thread; if the driver
     never lets go it leaves the port open rather than hang Blender.
 - `blender_glue.py` — the Blender side:
   - **`Session`** (`blender_glue.py:1139`) loads mapping + profile, validates
     the mapping against `STATES` and `ACTIONS`, finds and opens the ports by
-    `port_name_contains`, builds the `Engine`, and starts the intro unless
-    `intro=False` (`blender_glue.py:1198`). `key` = the mapping's file stem,
+    `port_name_contains` (and, with the profile's `usb_product`, only ports
+    of that USB device: `usb_names`, fix 0000fc; otherwise "no port of the USB
+    device …" with each candidate's device; `port_names` go to the debug log
+    header and the trace's connect line), builds the `Engine`, and starts the intro unless
+    `intro=False` (`blender_glue.py:1215`). `key` = the mapping's file stem,
     `status` its panel text; `tick()` sets `_current` around `_tick()`. The
     engine gets `run_op` / `run_act`, which wrap `run_operator` /
     `run_action` in `targets.acting_on(device)` (task 6: a device with pins
@@ -563,7 +576,7 @@ Blender state → LED messages to the controller.
     clear (`control_surface.pin`, task 6) and the deleted pins, and also
     shows the layer states; "Overlay in the 3D View" (`control_surface.overlay`,
     task 10) above the boxes; the layer states
-    (`blender_glue.py:1591`), the scales in cm (`blender_glue.py:1610`) and
+    (`blender_glue.py:1609`), the scales in cm (`blender_glue.py:1628`) and
     the viewport grid.
 - `devices/dj_tech_4mix.json` — DJ-Tech 4-Mix profile: 170 controls
   (125 buttons, 30 absolute CCs, 9 relative controls, 4 lights, 2 meters),
@@ -590,7 +603,7 @@ Blender state → LED messages to the controller.
   4, probed over USB 2026-12-01 to 03; logs in `G:\mocap-studio-downloads\review\`,
   not committed): 29 controls — `PAD 1`–`PAD 16` (notes 36–51, channel 10),
   `KNOB 1`–`KNOB 8` (CC 30–37, relative: 127 cw, 0 ccw), `LEFT`, `RIGHT`,
-  `PLAY`, `PAUSE`, `REC` (CC 25–29). No mapping yet (task 7). `notes` keep the
+  `PLAY`, `PAUSE`, `REC` (CC 25–29); `usb_product` SMC-PAD (fix 0000fc). No mapping yet (task 7). `notes` keep the
   findings, `unverified` what was not tried, and `sysex` the settings messages
   (colours, knob mode, bank, transpose); `Profile` ignores the last two.
   The knobs arrive absolute until mode 3 is written to the device.
@@ -600,7 +613,7 @@ Blender state → LED messages to the controller.
   `FADER 1`–`8` (pitch bend, 128 positions, `absolute` on `[E0+n, 00]`),
   `KNOB 1`–`8` (CC 16–23, 01 cw / 41 hex ccw), `SQUARE` / `R` / `S` / `M` 1–8 and
   11 bottom buttons, LEDs by note on 37 of them. First (Mackie) bank only. No
-  mapping yet (tasks 8–12). `notes` / `unverified` as in the SMC-PAD.
+  mapping yet (tasks 8–12); `usb_product` SMC-Mixer (fix 0000fc). `notes` / `unverified` as in the SMC-PAD.
   - Gotcha: the second bank's `SQUARE 1`–`4` share CC 20–23 with the first
     bank's `KNOB 5`–`8`; their values (7F / 00) decode to nothing.
 - `mappings/arduino_micro.json` — its mapping (0.1.63, Rafael 2026-11-29):
@@ -783,6 +796,8 @@ Blender state → LED messages to the controller.
 
   Named `probe_*`, not `*_test`, so pytest does not collect them.
 - `tests/` — pytest:
+  - `test_usb_names.py` (fix 0000fc: port choice by USB device, today's
+    ports and the 2026-12-06 clash);
   - `test_profile.py`, `test_leds.py`, `test_engine.py`, `test_layers.py`
     `test_surface_view.py` (tasks 10, 13: labels, looks, values, deck
     sections following the layers, free and scale controls) and
@@ -837,7 +852,7 @@ Blender state → LED messages to the controller.
 
 - **Threads:** WinMM calls `MidiIn`'s callback on its own thread. The callback
   only puts the message on a queue. `bpy` is touched only from the timer, on
-  the main thread (`blender_glue.py:1236`).
+  the main thread (`blender_glue.py:1254`).
 - **First match wins:** for one control event only one binding runs, so a
   binding with a `when` placed before one without acts as "if … otherwise"
   (e.g. CUE C: in Right view go Left, otherwise go Right).
@@ -890,8 +905,16 @@ Blender state → LED messages to the controller.
   and the panel open. 0.1.66 adds `trace.py` and drops the key scan from
   the Arduino's overlay status (the only heavy work that ran with the
   overlay on).
+- **Look-alike ports** (2026-12-06, fix 0000fc): the SMC-PAD and the
+  SMC-Mixer are both USB 4353:4B4D (SINCO); Windows named both "SMC-PAD" and
+  later "2 - SMC-PAD" / "3 - SMC-Mixer". The Mixer answers the SMC-PAD's
+  globals read with a well-formed reply, so a SysEx answer cannot identify
+  the device (neither answers the Device Inquiry). Connect picked the Mixer
+  by name and the Mixer re-enumerated (Windows' remove/add sounds) while the
+  real PAD stayed untouched. Profiles of devices that look alike carry
+  `usb_product`.
 - **Exclusive ports** (older Windows MIDI stack): a Windows MIDI port opens in one program at a time.
-  Disconnect (or disabling the add-on, `blender_glue.py:1625`) releases it.
+  Disconnect (or disabling the add-on, `blender_glue.py:1643`) releases it.
   While another program holds it, Connect reports "port in use".
 - **`bpy.ops` from the timer makes no undo step** and does not register the
   operator (no Adjust Last Operation panel) unless called with its undo
@@ -930,7 +953,7 @@ Blender state → LED messages to the controller.
   only in the Virtual DJ map; not seen on the hardware, Rafael: consider it
   works). A–D, SHIFT and the deck switches have none.
 - **Release:** a note-on with velocity 0 and a note-off (0x8n) both decode as
-  `release` (`profile.py:109`, `profile.py:135`).
+  `release` (`profile.py:112`, `profile.py:138`).
 - **Platter resolution:** ~390 pulses per turn, every message ±1 whatever
   the speed (measured 2026-11-21, one counter-clockwise turn: 393 × `3F`,
   decoded `ccw` as expected).
