@@ -1425,7 +1425,7 @@ def binding_label(b):
 # Several control surfaces at once (multi-device task 2): one Session per
 # connected mapping, keyed by the mapping's file name; one timer ticks them all.
 MAPPINGS = (HERE / "mappings" / "blender_modes.json", HERE / "mappings" / "arduino_micro.json",
-            HERE / "mappings" / "m_vave_smc_pad.json")
+            HERE / "mappings" / "m_vave_smc_pad.json", HERE / "mappings" / "m_vave_smc_mixer.json")
 _sessions = {}   # mapping file stem -> Session
 _status = {}     # mapping file stem -> status text of a mapping not connected (last error)
 _current = None  # the Session whose tick is running (actions read its scales)

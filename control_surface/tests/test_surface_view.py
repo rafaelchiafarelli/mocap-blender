@@ -76,3 +76,14 @@ def test_smc_pad_window_pads_show_what_they_hold():
     assert (p2["lines"][0][1], p2["look"]) == ("empty", "off")
     assert (p3["lines"][0][1], p3["look"], p3["rgb"]) == (FREE, FREE, None)  # a bank without rules
     assert secs[1]["cells"][0]["lines"][0][1] == FREE  # knobs: task 18
+
+
+def test_smc_mixer_window_is_laid_out_like_the_device():
+    """Epic direction, task 6: one column per channel, then the bottom row; all free until
+    the character's channels exist (multi-device tasks 8-12)."""
+    v, _ = view("m_vave_smc_mixer.json", "m_vave_smc_mixer.json", {})
+    secs = v.sections()
+    assert [s["cols"] for s in secs] == [8, 11] and len(secs[0]["cells"]) == 48
+    assert [c["name"] for c in secs[0]["cells"][::8]] == ["KNOB 1", "SQUARE 1", "R 1", "S 1", "M 1", "FADER 1"]
+    assert secs[1]["cells"][0]["name"] == "PLAY" and secs[1]["cells"][-1]["name"] == "RIGHT"
+    assert all(c["look"] == FREE for s in secs for c in s["cells"])
