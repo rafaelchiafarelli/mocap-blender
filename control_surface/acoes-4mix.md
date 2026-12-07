@@ -126,6 +126,7 @@ Ainda **não implementado**: a tabela acima é o que a 0.1.79 faz.
 | Câmera do próximo corte | escolhida **no próprio controlador**, não com Pin selection no painel do Blender (o jeito atual ficou estranho) |
 | Selecionar o deck D (chave do lado direito em D) | **abre o monitor de corte** |
 | IN / OUT / SYNC e RE / CUP / CUE | **lógica a definir** com Rafael |
+| **S3 PLAY** (hoje livre; S1 = Object Mode, S2 = Edit Mode) | ativa o **modo "edição"** (montagem), ao lado dos modos de modelagem: o que ele liga está em discussão |
 | Montagem em camadas (como no Premiere) | em discussão: o Video Sequencer do Blender (canais, scene strips, Multicam Selector) |
 
 ## Decks B e D (direito)
