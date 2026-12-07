@@ -113,6 +113,21 @@ câmera escolhida no SMC-PAD (toque num pad do banco 2). Vale em Object e Edit.
 
 Cada mudança nos planos (IN, OUT, 3, 4, RE) é um passo de undo.
 
+### Teste no aparelho e mudanças pedidas (Rafael, 2026-12-06)
+
+Ainda **não implementado**: a tabela acima é o que a 0.1.79 faz.
+
+| O quê | Situação |
+|---|---|
+| Platter e SHIFT + platter (33d9, 33d10) | testados no aparelho: **funcionam bem, ficam como estão** |
+| Crossfader (33d12) | **não é importante agora**: fica como está, sem prioridade |
+| **D FILTER** | vira o **seletor de câmeras** (como o C FILTER escolhe objetos, linha 14): girar passa pelas câmeras da cena |
+| **1, 2, 3, 4** | **quatro câmeras**, uma por tecla (hoje: plano anterior / seguinte, cortar, apagar) |
+| Câmera do próximo corte | escolhida **no próprio controlador**, não com Pin selection no painel do Blender (o jeito atual ficou estranho) |
+| Selecionar o deck D (chave do lado direito em D) | **abre o monitor de corte** |
+| IN / OUT / SYNC e RE / CUP / CUE | **lógica a definir** com Rafael |
+| Montagem em camadas (como no Premiere) | em discussão: o Video Sequencer do Blender (canais, scene strips, Multicam Selector) |
+
 ## Decks B e D (direito)
 
 | # | Controle | Ação | LED | Object | Edit |
