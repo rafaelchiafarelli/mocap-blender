@@ -115,7 +115,10 @@ Cada mudança nos planos (IN, OUT, 3, 4, RE) é um passo de undo.
 
 ### Teste no aparelho e mudanças pedidas (Rafael, 2026-12-06)
 
-Ainda **não implementado**: a tabela acima é o que a 0.1.79 faz.
+Ainda **não implementado**: a tabela acima é o que a 0.1.79 faz. O design completo
+(arquivos do filme, integrador, edição não linear em dois níveis, a proposta de
+cada tecla) está em `initiatives/editing/design-2026-12-07.md`; as tarefas no épico
+`control-surface/editing-desk` e na initiative `editing`.
 
 | O quê | Situação |
 |---|---|

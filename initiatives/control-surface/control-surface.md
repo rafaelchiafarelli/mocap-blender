@@ -70,3 +70,11 @@ losing what was built: shots are timeline markers bound to cameras, deck D of
 the 4-Mix becomes the cutting desk (the crossfader cuts to the SMC-PAD's
 camera), and every device gets its support window, built in parallel. Epic
 `direction`, design `epics/direction/design-2026-12-06.md`.
+
+**Decision (Rafael, 2026-12-06/07, after the deck D hardware test):** the
+director edits offline, non-linearly, at two levels (film clips in an
+integrator file's Video Sequencer, action strips in each scene file's NLA),
+initiative `editing`. On the controllers: D FILTER selects the camera, 1–4
+are four cameras, selecting deck D opens the cut monitor, S3 PLAY enters the
+editing mode; the platter stays; the crossfader has no priority. Epic
+`editing-desk`; design `../editing/design-2026-12-07.md`.
