@@ -1,0 +1,1606 @@
+{
+ "device": "dj_tech_4mix",
+ "scales": {
+  "step": {
+   "control": "S1 VOL",
+   "min": 0.01,
+   "max": 0.1,
+   "default": 0.01
+  }
+ },
+ "bindings": [
+  {
+   "control": "CUP L/C",
+   "event": "press",
+   "action": "grab_confirm",
+   "when": {
+    "grab_axis": "NORMAL"
+   }
+  },
+  {
+   "control": "CUP L/C",
+   "event": "press",
+   "action": "extrude_start",
+   "when": {
+    "object_mode": "EDIT"
+   }
+  },
+  {
+   "control": "CUE L/C",
+   "event": "press",
+   "action": "adjust_end",
+   "when": {
+    "adjusting": "mesh.inset"
+   }
+  },
+  {
+   "control": "CUE L/C",
+   "event": "press",
+   "action": "adjust_start",
+   "when": {
+    "object_mode": "EDIT"
+   },
+   "args": {
+    "op": "mesh.inset",
+    "props": {
+     "thickness": 0.01,
+     "depth": 0.0
+    },
+    "main": "thickness"
+   }
+  },
+  {
+   "control": "PLAY/PAUSE L/C",
+   "event": "press",
+   "action": "adjust_end",
+   "when": {
+    "adjusting": "mesh.bevel"
+   }
+  },
+  {
+   "control": "PLAY/PAUSE L/C",
+   "event": "press",
+   "action": "adjust_start",
+   "when": {
+    "object_mode": "EDIT"
+   },
+   "args": {
+    "op": "mesh.bevel",
+    "props": {
+     "offset": 0.01,
+     "segments": 1,
+     "affect": "EDGES"
+    },
+    "main": "offset",
+    "second": "segments"
+   }
+  },
+  {
+   "control": "CUP L/C+SHIFT",
+   "event": "press",
+   "action": "adjust_end",
+   "when": {
+    "adjusting": "mesh.loopcut"
+   }
+  },
+  {
+   "control": "CUP L/C+SHIFT",
+   "event": "press",
+   "action": "loopcut_start",
+   "when": {
+    "object_mode": "EDIT"
+   }
+  },
+  {
+   "control": "CUE L/C+SHIFT",
+   "event": "press",
+   "operator": "mesh.subdivide",
+   "args": {
+    "number_cuts": 1
+   },
+   "when": {
+    "object_mode": "EDIT"
+   },
+   "flash_ms": 2000
+  },
+  {
+   "control": "PLAY/PAUSE L/C+SHIFT",
+   "event": "press",
+   "operator": "mesh.merge",
+   "args": {
+    "type": "CENTER"
+   },
+   "when": {
+    "object_mode": "EDIT"
+   },
+   "flash_ms": 2000
+  },
+  {
+   "control": "VINYL MODE L/C",
+   "event": "press",
+   "action": "snap_cycle"
+  },
+  {
+   "control": "PLATTER L/C",
+   "event": "cw",
+   "action": "adjust_change",
+   "args": {
+    "which": "main",
+    "amount": 1
+   },
+   "scale": "step",
+   "when": {
+    "adjust_active": true
+   }
+  },
+  {
+   "control": "PLATTER L/C+SHIFT",
+   "event": "cw",
+   "action": "adjust_change",
+   "args": {
+    "which": "second",
+    "amount": 1
+   },
+   "scale": "step",
+   "when": {
+    "adjust_active": true
+   }
+  },
+  {
+   "control": "PLATTER L/C",
+   "event": "ccw",
+   "action": "adjust_change",
+   "args": {
+    "which": "main",
+    "amount": -1
+   },
+   "scale": "step",
+   "when": {
+    "adjust_active": true
+   }
+  },
+  {
+   "control": "PLATTER L/C+SHIFT",
+   "event": "ccw",
+   "action": "adjust_change",
+   "args": {
+    "which": "second",
+    "amount": -1
+   },
+   "scale": "step",
+   "when": {
+    "adjust_active": true
+   }
+  },
+  {
+   "control": "SYNC L/C",
+   "event": "press",
+   "action": "sync_cycle"
+  },
+  {
+   "control": "RE L/C",
+   "event": "press",
+   "action": "tool_toggle",
+   "args": {
+    "mode": "SCALE"
+   }
+  },
+  {
+   "control": "IN L/C",
+   "event": "press",
+   "action": "tool_toggle",
+   "args": {
+    "mode": "ROTATE"
+   }
+  },
+  {
+   "control": "1 L/C",
+   "event": "press",
+   "action": "rotate_snap_on",
+   "when": {
+    "grab_axis": "FREE",
+    "rotate_mode": "RUNNING",
+    "grab_snap": false
+   }
+  },
+  {
+   "control": "1 L/C",
+   "event": "press",
+   "action": "grab_confirm",
+   "when": {
+    "grab_axis": "FREE"
+   }
+  },
+  {
+   "control": "1 L/C",
+   "event": "press",
+   "action": "grab_axis",
+   "args": {
+    "axis": "FREE"
+   },
+   "when": {
+    "grabbing": true
+   }
+  },
+  {
+   "control": "1 L/C",
+   "event": "press",
+   "action": "grab_start",
+   "args": {
+    "mode": "SCALE",
+    "axis": "FREE"
+   },
+   "when": {
+    "scale_mode": "ARMED"
+   }
+  },
+  {
+   "control": "1 L/C",
+   "event": "press",
+   "action": "grab_start",
+   "args": {
+    "mode": "ROTATE",
+    "axis": "FREE"
+   },
+   "when": {
+    "rotate_mode": "ARMED"
+   }
+  },
+  {
+   "control": "1 L/C",
+   "event": "press",
+   "action": "move_start",
+   "args": {
+    "axis": "FREE"
+   }
+  },
+  {
+   "control": "2 L/C",
+   "event": "press",
+   "action": "rotate_snap_on",
+   "when": {
+    "grab_axis": "X",
+    "rotate_mode": "RUNNING",
+    "grab_snap": false
+   }
+  },
+  {
+   "control": "2 L/C",
+   "event": "press",
+   "action": "grab_confirm",
+   "when": {
+    "grab_axis": "X"
+   }
+  },
+  {
+   "control": "2 L/C",
+   "event": "press",
+   "action": "grab_axis",
+   "args": {
+    "axis": "X"
+   },
+   "when": {
+    "grabbing": true
+   }
+  },
+  {
+   "control": "2 L/C",
+   "event": "press",
+   "action": "grab_start",
+   "args": {
+    "mode": "SCALE",
+    "axis": "X"
+   },
+   "when": {
+    "scale_mode": "ARMED"
+   }
+  },
+  {
+   "control": "2 L/C",
+   "event": "press",
+   "action": "grab_start",
+   "args": {
+    "mode": "ROTATE",
+    "axis": "X"
+   },
+   "when": {
+    "rotate_mode": "ARMED"
+   }
+  },
+  {
+   "control": "2 L/C",
+   "event": "press",
+   "action": "move_start",
+   "args": {
+    "axis": "X"
+   }
+  },
+  {
+   "control": "3 L/C",
+   "event": "press",
+   "action": "rotate_snap_on",
+   "when": {
+    "grab_axis": "Y",
+    "rotate_mode": "RUNNING",
+    "grab_snap": false
+   }
+  },
+  {
+   "control": "3 L/C",
+   "event": "press",
+   "action": "grab_confirm",
+   "when": {
+    "grab_axis": "Y"
+   }
+  },
+  {
+   "control": "3 L/C",
+   "event": "press",
+   "action": "grab_axis",
+   "args": {
+    "axis": "Y"
+   },
+   "when": {
+    "grabbing": true
+   }
+  },
+  {
+   "control": "3 L/C",
+   "event": "press",
+   "action": "grab_start",
+   "args": {
+    "mode": "SCALE",
+    "axis": "Y"
+   },
+   "when": {
+    "scale_mode": "ARMED"
+   }
+  },
+  {
+   "control": "3 L/C",
+   "event": "press",
+   "action": "grab_start",
+   "args": {
+    "mode": "ROTATE",
+    "axis": "Y"
+   },
+   "when": {
+    "rotate_mode": "ARMED"
+   }
+  },
+  {
+   "control": "3 L/C",
+   "event": "press",
+   "action": "move_start",
+   "args": {
+    "axis": "Y"
+   }
+  },
+  {
+   "control": "4 L/C",
+   "event": "press",
+   "action": "rotate_snap_on",
+   "when": {
+    "grab_axis": "Z",
+    "rotate_mode": "RUNNING",
+    "grab_snap": false
+   }
+  },
+  {
+   "control": "4 L/C",
+   "event": "press",
+   "action": "grab_confirm",
+   "when": {
+    "grab_axis": "Z"
+   }
+  },
+  {
+   "control": "4 L/C",
+   "event": "press",
+   "action": "grab_axis",
+   "args": {
+    "axis": "Z"
+   },
+   "when": {
+    "grabbing": true
+   }
+  },
+  {
+   "control": "4 L/C",
+   "event": "press",
+   "action": "grab_start",
+   "args": {
+    "mode": "SCALE",
+    "axis": "Z"
+   },
+   "when": {
+    "scale_mode": "ARMED"
+   }
+  },
+  {
+   "control": "4 L/C",
+   "event": "press",
+   "action": "grab_start",
+   "args": {
+    "mode": "ROTATE",
+    "axis": "Z"
+   },
+   "when": {
+    "rotate_mode": "ARMED"
+   }
+  },
+  {
+   "control": "4 L/C",
+   "event": "press",
+   "action": "move_start",
+   "args": {
+    "axis": "Z"
+   }
+  },
+  {
+   "control": "PLATTER L/C",
+   "event": "cw",
+   "action": "rotate_tip",
+   "args": {
+    "pulses": 1
+   },
+   "when": {
+    "grab_snap": true
+   }
+  },
+  {
+   "control": "PLATTER L/C",
+   "event": "cw",
+   "action": "grab_push",
+   "args": {
+    "amount": 1
+   },
+   "scale": "step",
+   "when": {
+    "grabbing": true
+   }
+  },
+  {
+   "control": "PLATTER L/C",
+   "event": "cw",
+   "action": "camera_move",
+   "args": {
+    "y": 1
+   },
+   "scale": "step",
+   "when": {
+    "sync_mode": "on",
+    "view_perspective": "CAMERA"
+   }
+  },
+  {
+   "control": "PLATTER L/C",
+   "event": "cw",
+   "action": "view_move",
+   "args": {
+    "y": 1
+   },
+   "scale": "step",
+   "when": {
+    "sync_mode": "on"
+   }
+  },
+  {
+   "control": "PLATTER L/C",
+   "event": "cw",
+   "action": "camera_move",
+   "args": {
+    "x": 1
+   },
+   "scale": "step",
+   "when": {
+    "sync_mode": "blink",
+    "view_perspective": "CAMERA"
+   }
+  },
+  {
+   "control": "PLATTER L/C",
+   "event": "cw",
+   "action": "view_move",
+   "args": {
+    "x": 1
+   },
+   "scale": "step",
+   "when": {
+    "sync_mode": "blink"
+   }
+  },
+  {
+   "control": "PLATTER L/C",
+   "event": "ccw",
+   "action": "rotate_tip",
+   "args": {
+    "pulses": -1
+   },
+   "when": {
+    "grab_snap": true
+   }
+  },
+  {
+   "control": "PLATTER L/C",
+   "event": "ccw",
+   "action": "grab_push",
+   "args": {
+    "amount": -1
+   },
+   "scale": "step",
+   "when": {
+    "grabbing": true
+   }
+  },
+  {
+   "control": "PLATTER L/C",
+   "event": "ccw",
+   "action": "camera_move",
+   "args": {
+    "y": -1
+   },
+   "scale": "step",
+   "when": {
+    "sync_mode": "on",
+    "view_perspective": "CAMERA"
+   }
+  },
+  {
+   "control": "PLATTER L/C",
+   "event": "ccw",
+   "action": "view_move",
+   "args": {
+    "y": -1
+   },
+   "scale": "step",
+   "when": {
+    "sync_mode": "on"
+   }
+  },
+  {
+   "control": "PLATTER L/C",
+   "event": "ccw",
+   "action": "camera_move",
+   "args": {
+    "x": -1
+   },
+   "scale": "step",
+   "when": {
+    "sync_mode": "blink",
+    "view_perspective": "CAMERA"
+   }
+  },
+  {
+   "control": "PLATTER L/C",
+   "event": "ccw",
+   "action": "view_move",
+   "args": {
+    "x": -1
+   },
+   "scale": "step",
+   "when": {
+    "sync_mode": "blink"
+   }
+  },
+  {
+   "control": "C FILTER",
+   "event": "value",
+   "action": "select_by_knob",
+   "args": {
+    "knob": "C FILTER"
+   }
+  },
+  {
+   "control": "S2 VOL",
+   "event": "value",
+   "action": "grid_set"
+  },
+  {
+   "control": "A",
+   "event": "press",
+   "action": "view_projection",
+   "args": {
+    "type": "PERSP"
+   },
+   "when": {
+    "view_perspective": "ORTHO"
+   }
+  },
+  {
+   "control": "A",
+   "event": "press",
+   "action": "view_projection",
+   "args": {
+    "type": "ORTHO"
+   }
+  },
+  {
+   "control": "B",
+   "event": "press",
+   "args": {
+    "type": "PERSP"
+   },
+   "action": "view_projection"
+  },
+  {
+   "control": "C",
+   "event": "press",
+   "operator": "view3d.view_all"
+  },
+  {
+   "control": "D",
+   "event": "press",
+   "operator": "view3d.view_selected"
+  },
+  {
+   "control": "VINYL MODE R/B",
+   "event": "press",
+   "action": "select_mode_cycle",
+   "when": {
+    "object_mode": "EDIT"
+   }
+  },
+  {
+   "control": "VINYL MODE R/B",
+   "event": "press",
+   "action": "orbit_selection_toggle",
+   "when": {
+    "object_mode": "OBJECT"
+   }
+  },
+  {
+   "control": "VINYL MODE R/D",
+   "event": "press",
+   "action": "select_mode_cycle",
+   "when": {
+    "object_mode": "EDIT"
+   }
+  },
+  {
+   "control": "VINYL MODE R/D",
+   "event": "press",
+   "action": "orbit_selection_toggle",
+   "when": {
+    "object_mode": "OBJECT"
+   }
+  },
+  {
+   "control": "S1 PLAY",
+   "event": "press",
+   "operator": "object.mode_set",
+   "args": {
+    "mode": "OBJECT"
+   }
+  },
+  {
+   "control": "S2 PLAY",
+   "event": "press",
+   "operator": "object.mode_set",
+   "args": {
+    "mode": "EDIT"
+   }
+  },
+  {
+   "control": "CUE C",
+   "event": "press",
+   "operator": "view3d.view_axis",
+   "args": {
+    "type": "LEFT"
+   },
+   "when": {
+    "view_axis": "RIGHT"
+   }
+  },
+  {
+   "control": "CUE C",
+   "event": "press",
+   "operator": "view3d.view_axis",
+   "args": {
+    "type": "RIGHT"
+   }
+  },
+  {
+   "control": "CUE A",
+   "event": "press",
+   "operator": "view3d.view_axis",
+   "args": {
+    "type": "BACK"
+   },
+   "when": {
+    "view_axis": "FRONT"
+   }
+  },
+  {
+   "control": "CUE A",
+   "event": "press",
+   "operator": "view3d.view_axis",
+   "args": {
+    "type": "FRONT"
+   }
+  },
+  {
+   "control": "CUE B",
+   "event": "press",
+   "operator": "view3d.view_axis",
+   "args": {
+    "type": "BOTTOM"
+   },
+   "when": {
+    "view_axis": "TOP"
+   }
+  },
+  {
+   "control": "CUE B",
+   "event": "press",
+   "operator": "view3d.view_axis",
+   "args": {
+    "type": "TOP"
+   }
+  },
+  {
+   "control": "NAVIGATION",
+   "event": "cw",
+   "action": "camera_move",
+   "args": {
+    "forward": 1
+   },
+   "when": {
+    "view_perspective": "CAMERA"
+   },
+   "scale": "step"
+  },
+  {
+   "control": "NAVIGATION",
+   "event": "ccw",
+   "action": "camera_move",
+   "args": {
+    "forward": -1
+   },
+   "when": {
+    "view_perspective": "CAMERA"
+   },
+   "scale": "step"
+  },
+  {
+   "control": "NAVIGATION",
+   "event": "cw",
+   "operator": "view3d.zoom",
+   "args": {
+    "delta": 1
+   }
+  },
+  {
+   "control": "NAVIGATION",
+   "event": "ccw",
+   "operator": "view3d.zoom",
+   "args": {
+    "delta": -1
+   }
+  },
+  {
+   "control": "CUE D",
+   "event": "press",
+   "operator": "view3d.view_camera"
+  },
+  {
+   "control": "PLATTER L/C+SHIFT",
+   "event": "cw",
+   "action": "cage_step",
+   "args": {
+    "delta": 1
+   },
+   "when": {
+    "cage": true
+   }
+  },
+  {
+   "control": "PLATTER L/C+SHIFT",
+   "event": "ccw",
+   "action": "cage_step",
+   "args": {
+    "delta": -1
+   },
+   "when": {
+    "cage": true
+   }
+  },
+  {
+   "control": "CUP L/C",
+   "event": "press",
+   "operator": "object.location_clear",
+   "flash_ms": 2000
+  },
+  {
+   "control": "CUE L/C",
+   "event": "press",
+   "operator": "object.rotation_clear",
+   "flash_ms": 2000
+  },
+  {
+   "control": "PLAY/PAUSE L/C",
+   "event": "press",
+   "operator": "object.scale_clear",
+   "flash_ms": 2000
+  },
+  {
+   "control": "CUP L/C+SHIFT",
+   "event": "press",
+   "operator": "object.transform_apply",
+   "args": {
+    "location": true,
+    "rotation": false,
+    "scale": false
+   },
+   "flash_ms": 2000
+  },
+  {
+   "control": "CUE L/C+SHIFT",
+   "event": "press",
+   "operator": "object.transform_apply",
+   "args": {
+    "location": false,
+    "rotation": true,
+    "scale": false
+   },
+   "flash_ms": 2000
+  },
+  {
+   "control": "PLAY/PAUSE L/C+SHIFT",
+   "event": "press",
+   "operator": "object.transform_apply",
+   "args": {
+    "location": false,
+    "rotation": false,
+    "scale": true
+   },
+   "flash_ms": 2000
+  },
+  {
+   "control": "IN L/A",
+   "event": "press",
+   "action": "add_menu_toggle"
+  },
+  {
+   "control": "OUT L/A",
+   "event": "press",
+   "action": "add_out_down",
+   "when": {
+    "add_menu": true
+   }
+  },
+  {
+   "control": "OUT L/A",
+   "event": "release",
+   "action": "add_out_up",
+   "when": {
+    "add_menu": true
+   }
+  },
+  {
+   "control": "OUT L/A",
+   "event": "press",
+   "action": "delete_confirm",
+   "when": {
+    "add_menu": false,
+    "props_menu": false,
+    "delete_armed": true
+   },
+   "flash_ms": 2000
+  },
+  {
+   "control": "OUT L/A",
+   "event": "press",
+   "action": "delete_arm",
+   "when": {
+    "add_menu": false,
+    "props_menu": false
+   }
+  },
+  {
+   "control": "PLATTER L/A",
+   "event": "cw",
+   "action": "add_menu_step",
+   "args": {
+    "pulses": 1
+   },
+   "when": {
+    "add_menu": true
+   }
+  },
+  {
+   "control": "PLATTER L/A",
+   "event": "ccw",
+   "action": "add_menu_step",
+   "args": {
+    "pulses": -1
+   },
+   "when": {
+    "add_menu": true
+   }
+  },
+  {
+   "control": "PLATTER L/A",
+   "event": "cw",
+   "action": "cursor_pick_step",
+   "args": {
+    "pulses": 1
+   },
+   "when": {
+    "cursor_pick": true
+   }
+  },
+  {
+   "control": "PLATTER L/A",
+   "event": "ccw",
+   "action": "cursor_pick_step",
+   "args": {
+    "pulses": -1
+   },
+   "when": {
+    "cursor_pick": true
+   }
+  },
+  {
+   "control": "PLATTER L/A",
+   "event": "cw",
+   "action": "cursor_move",
+   "args": {
+    "amount": 1
+   },
+   "scale": "step"
+  },
+  {
+   "control": "PLATTER L/A",
+   "event": "ccw",
+   "action": "cursor_move",
+   "args": {
+    "amount": -1
+   },
+   "scale": "step"
+  },
+  {
+   "control": "VINYL MODE L/A",
+   "event": "press",
+   "action": "snap_cycle"
+  },
+  {
+   "control": "1 L/A",
+   "event": "press",
+   "action": "cursor_to_mouse",
+   "flash_ms": 1000
+  },
+  {
+   "control": "2 L/A",
+   "event": "press",
+   "action": "cursor_axis_toggle",
+   "args": {
+    "axis": "X"
+   }
+  },
+  {
+   "control": "3 L/A",
+   "event": "press",
+   "action": "cursor_axis_toggle",
+   "args": {
+    "axis": "Y"
+   }
+  },
+  {
+   "control": "4 L/A",
+   "event": "press",
+   "action": "cursor_axis_toggle",
+   "args": {
+    "axis": "Z"
+   }
+  },
+  {
+   "control": "IN R/B",
+   "event": "press",
+   "action": "props_toggle"
+  },
+  {
+   "control": "OUT R/B",
+   "event": "press",
+   "action": "props_out_down",
+   "when": {
+    "props_menu": true
+   }
+  },
+  {
+   "control": "OUT R/B",
+   "event": "release",
+   "action": "props_out_up",
+   "when": {
+    "props_menu": true
+   }
+  },
+  {
+   "control": "OUT R/B",
+   "event": "press",
+   "action": "delete_confirm",
+   "when": {
+    "add_menu": false,
+    "props_menu": false,
+    "delete_armed": true
+   },
+   "flash_ms": 2000
+  },
+  {
+   "control": "OUT R/B",
+   "event": "press",
+   "action": "delete_arm",
+   "when": {
+    "add_menu": false,
+    "props_menu": false
+   }
+  },
+  {
+   "control": "PLATTER R/B",
+   "event": "cw",
+   "action": "props_step",
+   "args": {
+    "pulses": 1,
+    "amount": 1
+   },
+   "scale": "step",
+   "when": {
+    "props_menu": true
+   }
+  },
+  {
+   "control": "PLATTER R/B",
+   "event": "ccw",
+   "action": "props_step",
+   "args": {
+    "pulses": -1,
+    "amount": -1
+   },
+   "scale": "step",
+   "when": {
+    "props_menu": true
+   }
+  },
+  {
+   "control": "SYNC R/B",
+   "event": "press",
+   "action": "props_close",
+   "when": {
+    "props_menu": true
+   }
+  },
+  {
+   "control": "SYNC L/A",
+   "event": "press",
+   "action": "add_menu_close",
+   "when": {
+    "add_menu": true
+   }
+  },
+  {
+   "control": "SYNC L/A",
+   "event": "press",
+   "operator": "view3d.snap_cursor_to_selected",
+   "args": {},
+   "flash_ms": 1000
+  },
+  {
+   "control": "SYNC L/A+SHIFT",
+   "event": "press",
+   "operator": "view3d.snap_selected_to_cursor",
+   "args": {
+    "use_offset": false
+   },
+   "flash_ms": 1000
+  },
+  {
+   "control": "CUP L/A",
+   "event": "press",
+   "flash_ms": 3000,
+   "action": "cursor_cup"
+  },
+  {
+   "control": "CUP L/A+SHIFT",
+   "event": "press",
+   "operator": "view3d.snap_selected_to_active",
+   "args": {},
+   "flash_ms": 1000
+  },
+  {
+   "control": "CUE L/A",
+   "event": "press",
+   "operator": "view3d.snap_cursor_to_grid",
+   "args": {},
+   "flash_ms": 1000
+  },
+  {
+   "control": "CUE L/A+SHIFT",
+   "event": "press",
+   "operator": "view3d.snap_selected_to_grid",
+   "args": {},
+   "flash_ms": 1000
+  },
+  {
+   "control": "PLAY/PAUSE L/A",
+   "event": "press",
+   "operator": "view3d.snap_cursor_to_center",
+   "args": {},
+   "flash_ms": 1000
+  },
+  {
+   "control": "PLAY/PAUSE L/A+SHIFT",
+   "event": "press",
+   "operator": "view3d.snap_selected_to_cursor",
+   "args": {
+    "use_offset": true
+   },
+   "flash_ms": 1000
+  },
+  {
+   "control": "OUT L/C",
+   "event": "press",
+   "action": "delete_confirm",
+   "when": {
+    "add_menu": false,
+    "props_menu": false,
+    "delete_armed": true
+   },
+   "flash_ms": 2000
+  },
+  {
+   "control": "OUT L/C",
+   "event": "press",
+   "action": "delete_arm",
+   "when": {
+    "add_menu": false,
+    "props_menu": false
+   }
+  },
+  {
+   "control": "OUT R/D",
+   "event": "press",
+   "action": "delete_confirm",
+   "when": {
+    "add_menu": false,
+    "props_menu": false,
+    "delete_armed": true
+   },
+   "flash_ms": 2000
+  },
+  {
+   "control": "OUT R/D",
+   "event": "press",
+   "action": "delete_arm",
+   "when": {
+    "add_menu": false,
+    "props_menu": false
+   }
+  }
+ ],
+ "indicators": [
+  {
+   "control": "S1 PLAY",
+   "state": "object_mode",
+   "equals": "OBJECT",
+   "led": "blink",
+   "on_ms": 200,
+   "off_ms": 200
+  },
+  {
+   "control": "S2 PLAY",
+   "state": "object_mode",
+   "equals": "EDIT",
+   "led": "blink",
+   "on_ms": 200,
+   "off_ms": 200
+  },
+  {
+   "control": "CUE D",
+   "state": "view_perspective",
+   "equals": "CAMERA",
+   "led": "on"
+  },
+  {
+   "control": "CUE A",
+   "state": "view_axis",
+   "equals": "FRONT",
+   "led": "on"
+  },
+  {
+   "control": "CUE A",
+   "state": "view_axis",
+   "equals": "BACK",
+   "led": "blink",
+   "on_ms": 200,
+   "off_ms": 200
+  },
+  {
+   "control": "CUE B",
+   "state": "view_axis",
+   "equals": "TOP",
+   "led": "on"
+  },
+  {
+   "control": "CUE B",
+   "state": "view_axis",
+   "equals": "BOTTOM",
+   "led": "blink",
+   "on_ms": 200,
+   "off_ms": 200
+  },
+  {
+   "control": "CUE C",
+   "state": "view_axis",
+   "equals": "RIGHT",
+   "led": "on"
+  },
+  {
+   "control": "CUE C",
+   "state": "view_axis",
+   "equals": "LEFT",
+   "led": "blink",
+   "on_ms": 200,
+   "off_ms": 200
+  },
+  {
+   "control": "VINYL MODE R/B",
+   "state": "mesh_select_mode",
+   "equals": "EDGE",
+   "led": "on"
+  },
+  {
+   "control": "VINYL MODE R/B",
+   "state": "mesh_select_mode",
+   "equals": "FACE",
+   "led": "blink",
+   "on_ms": 200,
+   "off_ms": 200
+  },
+  {
+   "control": "VINYL MODE R/B",
+   "state": "orbit_selection",
+   "equals": true,
+   "led": "blink",
+   "on_ms": 200,
+   "off_ms": 200,
+   "when": {
+    "object_mode": "OBJECT"
+   }
+  },
+  {
+   "control": "VINYL MODE R/D",
+   "state": "mesh_select_mode",
+   "equals": "EDGE",
+   "led": "on"
+  },
+  {
+   "control": "VINYL MODE R/D",
+   "state": "mesh_select_mode",
+   "equals": "FACE",
+   "led": "blink",
+   "on_ms": 200,
+   "off_ms": 200
+  },
+  {
+   "control": "VINYL MODE R/D",
+   "state": "orbit_selection",
+   "equals": true,
+   "led": "blink",
+   "on_ms": 200,
+   "off_ms": 200,
+   "when": {
+    "object_mode": "OBJECT"
+   }
+  },
+  {
+   "control": "1 L/C",
+   "state": "grab_axis",
+   "equals": "FREE",
+   "when": {
+    "grab_snap": true
+   },
+   "led": "blink",
+   "on_ms": 200,
+   "off_ms": 200
+  },
+  {
+   "control": "1 L/C",
+   "state": "grab_axis",
+   "equals": "FREE",
+   "led": "on"
+  },
+  {
+   "control": "2 L/C",
+   "state": "grab_axis",
+   "equals": "X",
+   "when": {
+    "grab_snap": true
+   },
+   "led": "blink",
+   "on_ms": 200,
+   "off_ms": 200
+  },
+  {
+   "control": "2 L/C",
+   "state": "grab_axis",
+   "equals": "X",
+   "led": "on"
+  },
+  {
+   "control": "3 L/C",
+   "state": "grab_axis",
+   "equals": "Y",
+   "when": {
+    "grab_snap": true
+   },
+   "led": "blink",
+   "on_ms": 200,
+   "off_ms": 200
+  },
+  {
+   "control": "3 L/C",
+   "state": "grab_axis",
+   "equals": "Y",
+   "led": "on"
+  },
+  {
+   "control": "4 L/C",
+   "state": "grab_axis",
+   "equals": "Z",
+   "when": {
+    "grab_snap": true
+   },
+   "led": "blink",
+   "on_ms": 200,
+   "off_ms": 200
+  },
+  {
+   "control": "4 L/C",
+   "state": "grab_axis",
+   "equals": "Z",
+   "led": "on"
+  },
+  {
+   "control": "SYNC L/C",
+   "state": "sync_mode",
+   "equals": "on",
+   "led": "on"
+  },
+  {
+   "control": "SYNC L/C",
+   "state": "sync_mode",
+   "equals": "blink",
+   "led": "blink",
+   "on_ms": 200,
+   "off_ms": 200
+  },
+  {
+   "control": "RE L/C",
+   "state": "scale_mode",
+   "equals": "RUNNING",
+   "when": {
+    "cage": true
+   },
+   "led": "blink",
+   "on_ms": 200,
+   "off_ms": 200
+  },
+  {
+   "control": "RE L/C",
+   "state": "scale_mode",
+   "equals": "ARMED",
+   "when": {
+    "cage": true
+   },
+   "led": "blink",
+   "on_ms": 200,
+   "off_ms": 200
+  },
+  {
+   "control": "RE L/C",
+   "state": "scale_mode",
+   "equals": "RUNNING",
+   "led": "on"
+  },
+  {
+   "control": "RE L/C",
+   "state": "scale_mode",
+   "equals": "ARMED",
+   "led": "on"
+  },
+  {
+   "control": "IN L/C",
+   "state": "rotate_mode",
+   "equals": "RUNNING",
+   "when": {
+    "cage": true
+   },
+   "led": "blink",
+   "on_ms": 200,
+   "off_ms": 200
+  },
+  {
+   "control": "IN L/C",
+   "state": "rotate_mode",
+   "equals": "ARMED",
+   "when": {
+    "cage": true
+   },
+   "led": "blink",
+   "on_ms": 200,
+   "off_ms": 200
+  },
+  {
+   "control": "IN L/C",
+   "state": "rotate_mode",
+   "equals": "RUNNING",
+   "led": "on"
+  },
+  {
+   "control": "IN L/C",
+   "state": "rotate_mode",
+   "equals": "ARMED",
+   "led": "on"
+  },
+  {
+   "control": "IN L/A",
+   "state": "add_menu",
+   "equals": true,
+   "led": "on"
+  },
+  {
+   "control": "OUT L/A",
+   "state": "add_menu",
+   "equals": true,
+   "led": "blink",
+   "on_ms": 200,
+   "off_ms": 200
+  },
+  {
+   "control": "OUT L/A",
+   "state": "delete_armed",
+   "equals": true,
+   "led": "blink",
+   "on_ms": 150,
+   "off_ms": 150
+  },
+  {
+   "control": "CUP L/C",
+   "state": "grab_axis",
+   "equals": "NORMAL",
+   "led": "on"
+  },
+  {
+   "control": "CUP L/C",
+   "state": "adjusting",
+   "equals": "mesh.loopcut",
+   "led": "blink",
+   "on_ms": 200,
+   "off_ms": 200
+  },
+  {
+   "control": "CUE L/C",
+   "state": "adjusting",
+   "equals": "mesh.inset",
+   "led": "on"
+  },
+  {
+   "control": "PLAY/PAUSE L/C",
+   "state": "adjusting",
+   "equals": "mesh.bevel",
+   "led": "on"
+  },
+  {
+   "control": "VINYL MODE L/C",
+   "state": "snap_mode",
+   "equals": "grid",
+   "led": "on"
+  },
+  {
+   "control": "VINYL MODE L/C",
+   "state": "snap_mode",
+   "equals": "geometry",
+   "led": "blink",
+   "on_ms": 200,
+   "off_ms": 200
+  },
+  {
+   "control": "VINYL MODE L/A",
+   "state": "snap_mode",
+   "equals": "grid",
+   "led": "on"
+  },
+  {
+   "control": "VINYL MODE L/A",
+   "state": "snap_mode",
+   "equals": "geometry",
+   "led": "blink",
+   "on_ms": 200,
+   "off_ms": 200
+  },
+  {
+   "control": "IN R/B",
+   "state": "props_editing",
+   "equals": true,
+   "led": "blink",
+   "on_ms": 200,
+   "off_ms": 200
+  },
+  {
+   "control": "IN R/B",
+   "state": "props_menu",
+   "equals": true,
+   "led": "on"
+  },
+  {
+   "control": "OUT R/B",
+   "state": "props_menu",
+   "equals": true,
+   "led": "blink",
+   "on_ms": 200,
+   "off_ms": 200
+  },
+  {
+   "control": "OUT R/B",
+   "state": "delete_armed",
+   "equals": true,
+   "led": "blink",
+   "on_ms": 150,
+   "off_ms": 150
+  },
+  {
+   "control": "SYNC R/B",
+   "state": "props_menu",
+   "equals": true,
+   "led": "on"
+  },
+  {
+   "control": "SYNC L/A",
+   "state": "add_menu",
+   "equals": true,
+   "led": "on"
+  },
+  {
+   "control": "2 L/A",
+   "state": "cursor_axis",
+   "equals": "X",
+   "led": "on"
+  },
+  {
+   "control": "3 L/A",
+   "state": "cursor_axis",
+   "equals": "Y",
+   "led": "on"
+  },
+  {
+   "control": "4 L/A",
+   "state": "cursor_axis",
+   "equals": "Z",
+   "led": "on"
+  },
+  {
+   "control": "OUT L/C",
+   "state": "delete_armed",
+   "equals": true,
+   "led": "blink",
+   "on_ms": 150,
+   "off_ms": 150
+  },
+  {
+   "control": "OUT R/D",
+   "state": "delete_armed",
+   "equals": true,
+   "led": "blink",
+   "on_ms": 150,
+   "off_ms": 150
+  },
+  {
+   "control": "CUP L/A",
+   "state": "cursor_pick",
+   "equals": true,
+   "led": "blink",
+   "on_ms": 200,
+   "off_ms": 200
+  }
+ ]
+}

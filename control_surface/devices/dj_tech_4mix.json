@@ -1,0 +1,2509 @@
+{
+ "device": "DJ-Tech 4-Mix",
+ "port_name_contains": "4-Mix",
+ "source": "DJ-Tech 4-Mix manual, MIDI MAP (HEXADECIMAL), 4 pages scanned to G:\\mocap-studio-downloads\\manual-djtech\\ (read 2026-11-20). Earlier source: Rafael's spreadsheet G:\\mocap-studio-downloads\\DJTech 4Mix MIDI mapping.xlsx.",
+ "notes": [
+  "Deck buttons: the DECK A/C switch picks which channel the left side uses (0x91 deck A, 0x93 deck C); DECK B/D the same for the right side (0x92 B, 0x94 D). Pressing a switch sends the old deck's note with 00 and the new deck's note with 7F (seen 2026-11-20: 90 3B 00, 90 3A 7F).",
+  "SHIFT (note 0E on the deck's channel) makes the deck buttons send note + 40H while held; the LED stays on the unshifted note.",
+  "Relative controls send 40H - N (left/CCW) or 40H + N (right/CW); N grows with turning speed.",
+  "LEVEL meters: CC value 00-20 all off, 21-41 1 LED, 42-62 2, 63-83 3, ..., 105-119 5, 126-127 all.",
+  "Hardware check 2026-11-20: every top-row LED and every deck button LED (all four decks, on the selected deck) lights on its own button; A-D have no LED, not even at power-on.",
+  "The deck switches cannot be set from the computer: 90 3A/3B with 7F, with 00, and as the pair the 4-Mix sends itself changed nothing and got no answer (2026-11-20). The host can only learn the decks.",
+  "SysEx Device Inquiry (F0 7E 7F 06 01 F7) answered on 2026-11-20: F0 7E 7F 06 02 00 20 79 20 0C 10 21 00 00 00 01 F7 -> manufacturer 00 20 79 (Hanpin Electron Co., Ltd., per Wireshark's SysEx ID table), family 20 0C, model 10 21, version 00 00 00 01. Addressed to device 00 it gets no answer.",
+  "Atomix Virtual DJ's map (4MIX Pitch.xml, 2012, USB id 0x200C/0x1021 = the SysEx family/model) adds: PH VOL on CC 1C (headphone volume; CUE MIX is its PH_MIX) and an LED on note 1F (the encoder button). Neither is in the manual; the 1F LED was not seen on the hardware (Rafael: consider it works, 2026-11-20). Virtual DJ also only reads the deck switches; it has no SysEx or init.",
+  "CUE MIX (CC 1D) and S4 VOL (CC 04) are noisy: at rest they keep sending values jittering by +-1 (CUE MIX 34-36, S4 VOL 4D-4E seen on 2026-11-20); filter them before binding them.",
+  "Manufacturer SysEx tried on 2026-11-20, all ignored (no answer; Device Inquiry still answered after each): F0 00 20 79 20 0C 01 F7, ... 20 0C 03 01 F7, ... 20 0C 10 21 01 F7, ... 20 0C 10 21 03 01 F7, ... 20 0C 10 21 00 01 F7, ... 03 01 F7, ... 00 01 F7, ... 01 01 F7. The Device Inquiry addressed to 00 or 7E, or with FE inside, gets no answer. Possible but unconfirmed: the knob noise stopped for a few seconds after a manufacturer SysEx three times (never after a Device Inquiry); a button-press test would tell.",
+  "Knob CCs sent to the 4-Mix (B0 01/05/1A/1D with 00 and 7F) get no answer, and reconnecting the USB cable sends nothing: knob and fader positions are unknown until they move (2026-11-20).",
+  "Centre tap measured 2026-11-20 (log review/2026-11-20/teste-filtros-4mix.csv): C FILTER, A FILTER, C HI, C MID and C LOW all go from 0 to 127. Entering the detent they send CC 64 and right after it note-on 90 <their CC number> 7F; leaving it, 90 <CC> 00 and then the next CC value. So the centre is exactly 64, and the centre note is the CC number on channel 0x90 (also on the EQ knobs, not only the filters). `center_tap` (64) is set on the four FILTERs and, since task 16, on the twelve EQ knobs (HI/MID/LOW): the engine ignores them after Connect until they reach the centre. B/D FILTER were not in the log (same build assumed)."
+ ],
+ "layers": {
+  "deck_left": {
+   "type": "select",
+   "values": {
+    "A": "DECK A/C to A",
+    "C": "DECK A/C to C"
+   },
+   "channels": {
+    "A": [
+     145,
+     177
+    ],
+    "C": [
+     147,
+     179
+    ]
+   }
+  },
+  "deck_right": {
+   "type": "select",
+   "values": {
+    "B": "DECK B/D to B",
+    "D": "DECK B/D to D"
+   },
+   "channels": {
+    "B": [
+     146,
+     178
+    ],
+    "D": [
+     148,
+     180
+    ]
+   }
+  },
+  "shift_left": {
+   "type": "hold",
+   "controls": [
+    "SHIFT L/A",
+    "SHIFT L/C"
+   ]
+  },
+  "shift_right": {
+   "type": "hold",
+   "controls": [
+    "SHIFT R/B",
+    "SHIFT R/D"
+   ]
+  }
+ },
+ "controls": {
+  "S1 PLAY": {
+   "type": "button",
+   "press": [
+    144,
+    34,
+    127
+   ],
+   "release": [
+    144,
+    34,
+    0
+   ],
+   "led": [
+    144,
+    34
+   ]
+  },
+  "S2 PLAY": {
+   "type": "button",
+   "press": [
+    144,
+    35,
+    127
+   ],
+   "release": [
+    144,
+    35,
+    0
+   ],
+   "led": [
+    144,
+    35
+   ]
+  },
+  "S3 PLAY": {
+   "type": "button",
+   "press": [
+    144,
+    36,
+    127
+   ],
+   "release": [
+    144,
+    36,
+    0
+   ],
+   "led": [
+    144,
+    36
+   ]
+  },
+  "S4 PLAY": {
+   "type": "button",
+   "press": [
+    144,
+    37,
+    127
+   ],
+   "release": [
+    144,
+    37,
+    0
+   ],
+   "led": [
+    144,
+    37
+   ]
+  },
+  "CUE C": {
+   "type": "button",
+   "press": [
+    144,
+    38,
+    127
+   ],
+   "release": [
+    144,
+    38,
+    0
+   ],
+   "led": [
+    144,
+    38
+   ]
+  },
+  "CUE A": {
+   "type": "button",
+   "press": [
+    144,
+    39,
+    127
+   ],
+   "release": [
+    144,
+    39,
+    0
+   ],
+   "led": [
+    144,
+    39
+   ]
+  },
+  "CUE B": {
+   "type": "button",
+   "press": [
+    144,
+    40,
+    127
+   ],
+   "release": [
+    144,
+    40,
+    0
+   ],
+   "led": [
+    144,
+    40
+   ]
+  },
+  "CUE D": {
+   "type": "button",
+   "press": [
+    144,
+    41,
+    127
+   ],
+   "release": [
+    144,
+    41,
+    0
+   ],
+   "led": [
+    144,
+    41
+   ]
+  },
+  "A": {
+   "type": "button",
+   "press": [
+    144,
+    42,
+    127
+   ],
+   "release": [
+    144,
+    42,
+    0
+   ],
+   "led": null
+  },
+  "B": {
+   "type": "button",
+   "press": [
+    144,
+    43,
+    127
+   ],
+   "release": [
+    144,
+    43,
+    0
+   ],
+   "led": null
+  },
+  "C": {
+   "type": "button",
+   "press": [
+    144,
+    44,
+    127
+   ],
+   "release": [
+    144,
+    44,
+    0
+   ],
+   "led": null
+  },
+  "D": {
+   "type": "button",
+   "press": [
+    144,
+    45,
+    127
+   ],
+   "release": [
+    144,
+    45,
+    0
+   ],
+   "led": null
+  },
+  "NAVIGATION push": {
+   "type": "button",
+   "press": [
+    144,
+    31,
+    127
+   ],
+   "release": [
+    144,
+    31,
+    0
+   ],
+   "led": [
+    144,
+    31
+   ]
+  },
+  "DECK A/C to A": {
+   "type": "button",
+   "press": [
+    144,
+    58,
+    127
+   ],
+   "release": [
+    144,
+    58,
+    0
+   ],
+   "led": null
+  },
+  "DECK A/C to C": {
+   "type": "button",
+   "press": [
+    144,
+    59,
+    127
+   ],
+   "release": [
+    144,
+    59,
+    0
+   ],
+   "led": null
+  },
+  "DECK B/D to B": {
+   "type": "button",
+   "press": [
+    144,
+    60,
+    127
+   ],
+   "release": [
+    144,
+    60,
+    0
+   ],
+   "led": null
+  },
+  "DECK B/D to D": {
+   "type": "button",
+   "press": [
+    144,
+    61,
+    127
+   ],
+   "release": [
+    144,
+    61,
+    0
+   ],
+   "led": null
+  },
+  "VINYL MODE L/A": {
+   "type": "button",
+   "press": [
+    145,
+    1,
+    127
+   ],
+   "release": [
+    145,
+    1,
+    0
+   ],
+   "led": [
+    145,
+    1
+   ]
+  },
+  "VINYL MODE L/A+SHIFT": {
+   "type": "button",
+   "press": [
+    145,
+    65,
+    127
+   ],
+   "release": [
+    145,
+    65,
+    0
+   ],
+   "led": [
+    145,
+    1
+   ]
+  },
+  "IN L/A": {
+   "type": "button",
+   "press": [
+    145,
+    2,
+    127
+   ],
+   "release": [
+    145,
+    2,
+    0
+   ],
+   "led": [
+    145,
+    2
+   ]
+  },
+  "IN L/A+SHIFT": {
+   "type": "button",
+   "press": [
+    145,
+    66,
+    127
+   ],
+   "release": [
+    145,
+    66,
+    0
+   ],
+   "led": [
+    145,
+    2
+   ]
+  },
+  "OUT L/A": {
+   "type": "button",
+   "press": [
+    145,
+    3,
+    127
+   ],
+   "release": [
+    145,
+    3,
+    0
+   ],
+   "led": [
+    145,
+    3
+   ]
+  },
+  "OUT L/A+SHIFT": {
+   "type": "button",
+   "press": [
+    145,
+    67,
+    127
+   ],
+   "release": [
+    145,
+    67,
+    0
+   ],
+   "led": [
+    145,
+    3
+   ]
+  },
+  "RE L/A": {
+   "type": "button",
+   "press": [
+    145,
+    4,
+    127
+   ],
+   "release": [
+    145,
+    4,
+    0
+   ],
+   "led": [
+    145,
+    4
+   ]
+  },
+  "RE L/A+SHIFT": {
+   "type": "button",
+   "press": [
+    145,
+    68,
+    127
+   ],
+   "release": [
+    145,
+    68,
+    0
+   ],
+   "led": [
+    145,
+    4
+   ]
+  },
+  "SYNC L/A": {
+   "type": "button",
+   "press": [
+    145,
+    5,
+    127
+   ],
+   "release": [
+    145,
+    5,
+    0
+   ],
+   "led": [
+    145,
+    5
+   ]
+  },
+  "SYNC L/A+SHIFT": {
+   "type": "button",
+   "press": [
+    145,
+    69,
+    127
+   ],
+   "release": [
+    145,
+    69,
+    0
+   ],
+   "led": [
+    145,
+    5
+   ]
+  },
+  "1 L/A": {
+   "type": "button",
+   "press": [
+    145,
+    6,
+    127
+   ],
+   "release": [
+    145,
+    6,
+    0
+   ],
+   "led": [
+    145,
+    6
+   ]
+  },
+  "1 L/A+SHIFT": {
+   "type": "button",
+   "press": [
+    145,
+    70,
+    127
+   ],
+   "release": [
+    145,
+    70,
+    0
+   ],
+   "led": [
+    145,
+    6
+   ]
+  },
+  "2 L/A": {
+   "type": "button",
+   "press": [
+    145,
+    7,
+    127
+   ],
+   "release": [
+    145,
+    7,
+    0
+   ],
+   "led": [
+    145,
+    7
+   ]
+  },
+  "2 L/A+SHIFT": {
+   "type": "button",
+   "press": [
+    145,
+    71,
+    127
+   ],
+   "release": [
+    145,
+    71,
+    0
+   ],
+   "led": [
+    145,
+    7
+   ]
+  },
+  "3 L/A": {
+   "type": "button",
+   "press": [
+    145,
+    8,
+    127
+   ],
+   "release": [
+    145,
+    8,
+    0
+   ],
+   "led": [
+    145,
+    8
+   ]
+  },
+  "3 L/A+SHIFT": {
+   "type": "button",
+   "press": [
+    145,
+    72,
+    127
+   ],
+   "release": [
+    145,
+    72,
+    0
+   ],
+   "led": [
+    145,
+    8
+   ]
+  },
+  "4 L/A": {
+   "type": "button",
+   "press": [
+    145,
+    9,
+    127
+   ],
+   "release": [
+    145,
+    9,
+    0
+   ],
+   "led": [
+    145,
+    9
+   ]
+  },
+  "4 L/A+SHIFT": {
+   "type": "button",
+   "press": [
+    145,
+    73,
+    127
+   ],
+   "release": [
+    145,
+    73,
+    0
+   ],
+   "led": [
+    145,
+    9
+   ]
+  },
+  "CUP L/A": {
+   "type": "button",
+   "press": [
+    145,
+    10,
+    127
+   ],
+   "release": [
+    145,
+    10,
+    0
+   ],
+   "led": [
+    145,
+    10
+   ]
+  },
+  "CUP L/A+SHIFT": {
+   "type": "button",
+   "press": [
+    145,
+    74,
+    127
+   ],
+   "release": [
+    145,
+    74,
+    0
+   ],
+   "led": [
+    145,
+    10
+   ]
+  },
+  "CUE L/A": {
+   "type": "button",
+   "press": [
+    145,
+    11,
+    127
+   ],
+   "release": [
+    145,
+    11,
+    0
+   ],
+   "led": [
+    145,
+    11
+   ]
+  },
+  "CUE L/A+SHIFT": {
+   "type": "button",
+   "press": [
+    145,
+    75,
+    127
+   ],
+   "release": [
+    145,
+    75,
+    0
+   ],
+   "led": [
+    145,
+    11
+   ]
+  },
+  "PLAY/PAUSE L/A": {
+   "type": "button",
+   "press": [
+    145,
+    12,
+    127
+   ],
+   "release": [
+    145,
+    12,
+    0
+   ],
+   "led": [
+    145,
+    12
+   ]
+  },
+  "PLAY/PAUSE L/A+SHIFT": {
+   "type": "button",
+   "press": [
+    145,
+    76,
+    127
+   ],
+   "release": [
+    145,
+    76,
+    0
+   ],
+   "led": [
+    145,
+    12
+   ]
+  },
+  "SHIFT L/A": {
+   "type": "button",
+   "press": [
+    145,
+    14,
+    127
+   ],
+   "release": [
+    145,
+    14,
+    0
+   ],
+   "led": null
+  },
+  "PLATTER L/A touch": {
+   "type": "button",
+   "press": [
+    145,
+    15,
+    127
+   ],
+   "release": [
+    145,
+    15,
+    0
+   ],
+   "led": null
+  },
+  "PLATTER L/A+SHIFT touch": {
+   "type": "button",
+   "press": [
+    145,
+    79,
+    127
+   ],
+   "release": [
+    145,
+    79,
+    0
+   ],
+   "led": null
+  },
+  "PLATTER L/A": {
+   "type": "relative",
+   "cc": [
+    177,
+    15
+   ],
+   "center": 64
+  },
+  "PLATTER L/A+SHIFT": {
+   "type": "relative",
+   "cc": [
+    177,
+    79
+   ],
+   "center": 64
+  },
+  "VINYL MODE R/B": {
+   "type": "button",
+   "press": [
+    146,
+    1,
+    127
+   ],
+   "release": [
+    146,
+    1,
+    0
+   ],
+   "led": [
+    146,
+    1
+   ]
+  },
+  "VINYL MODE R/B+SHIFT": {
+   "type": "button",
+   "press": [
+    146,
+    65,
+    127
+   ],
+   "release": [
+    146,
+    65,
+    0
+   ],
+   "led": [
+    146,
+    1
+   ]
+  },
+  "IN R/B": {
+   "type": "button",
+   "press": [
+    146,
+    2,
+    127
+   ],
+   "release": [
+    146,
+    2,
+    0
+   ],
+   "led": [
+    146,
+    2
+   ]
+  },
+  "IN R/B+SHIFT": {
+   "type": "button",
+   "press": [
+    146,
+    66,
+    127
+   ],
+   "release": [
+    146,
+    66,
+    0
+   ],
+   "led": [
+    146,
+    2
+   ]
+  },
+  "OUT R/B": {
+   "type": "button",
+   "press": [
+    146,
+    3,
+    127
+   ],
+   "release": [
+    146,
+    3,
+    0
+   ],
+   "led": [
+    146,
+    3
+   ]
+  },
+  "OUT R/B+SHIFT": {
+   "type": "button",
+   "press": [
+    146,
+    67,
+    127
+   ],
+   "release": [
+    146,
+    67,
+    0
+   ],
+   "led": [
+    146,
+    3
+   ]
+  },
+  "RE R/B": {
+   "type": "button",
+   "press": [
+    146,
+    4,
+    127
+   ],
+   "release": [
+    146,
+    4,
+    0
+   ],
+   "led": [
+    146,
+    4
+   ]
+  },
+  "RE R/B+SHIFT": {
+   "type": "button",
+   "press": [
+    146,
+    68,
+    127
+   ],
+   "release": [
+    146,
+    68,
+    0
+   ],
+   "led": [
+    146,
+    4
+   ]
+  },
+  "SYNC R/B": {
+   "type": "button",
+   "press": [
+    146,
+    5,
+    127
+   ],
+   "release": [
+    146,
+    5,
+    0
+   ],
+   "led": [
+    146,
+    5
+   ]
+  },
+  "SYNC R/B+SHIFT": {
+   "type": "button",
+   "press": [
+    146,
+    69,
+    127
+   ],
+   "release": [
+    146,
+    69,
+    0
+   ],
+   "led": [
+    146,
+    5
+   ]
+  },
+  "1 R/B": {
+   "type": "button",
+   "press": [
+    146,
+    6,
+    127
+   ],
+   "release": [
+    146,
+    6,
+    0
+   ],
+   "led": [
+    146,
+    6
+   ]
+  },
+  "1 R/B+SHIFT": {
+   "type": "button",
+   "press": [
+    146,
+    70,
+    127
+   ],
+   "release": [
+    146,
+    70,
+    0
+   ],
+   "led": [
+    146,
+    6
+   ]
+  },
+  "2 R/B": {
+   "type": "button",
+   "press": [
+    146,
+    7,
+    127
+   ],
+   "release": [
+    146,
+    7,
+    0
+   ],
+   "led": [
+    146,
+    7
+   ]
+  },
+  "2 R/B+SHIFT": {
+   "type": "button",
+   "press": [
+    146,
+    71,
+    127
+   ],
+   "release": [
+    146,
+    71,
+    0
+   ],
+   "led": [
+    146,
+    7
+   ]
+  },
+  "3 R/B": {
+   "type": "button",
+   "press": [
+    146,
+    8,
+    127
+   ],
+   "release": [
+    146,
+    8,
+    0
+   ],
+   "led": [
+    146,
+    8
+   ]
+  },
+  "3 R/B+SHIFT": {
+   "type": "button",
+   "press": [
+    146,
+    72,
+    127
+   ],
+   "release": [
+    146,
+    72,
+    0
+   ],
+   "led": [
+    146,
+    8
+   ]
+  },
+  "4 R/B": {
+   "type": "button",
+   "press": [
+    146,
+    9,
+    127
+   ],
+   "release": [
+    146,
+    9,
+    0
+   ],
+   "led": [
+    146,
+    9
+   ]
+  },
+  "4 R/B+SHIFT": {
+   "type": "button",
+   "press": [
+    146,
+    73,
+    127
+   ],
+   "release": [
+    146,
+    73,
+    0
+   ],
+   "led": [
+    146,
+    9
+   ]
+  },
+  "CUP R/B": {
+   "type": "button",
+   "press": [
+    146,
+    10,
+    127
+   ],
+   "release": [
+    146,
+    10,
+    0
+   ],
+   "led": [
+    146,
+    10
+   ]
+  },
+  "CUP R/B+SHIFT": {
+   "type": "button",
+   "press": [
+    146,
+    74,
+    127
+   ],
+   "release": [
+    146,
+    74,
+    0
+   ],
+   "led": [
+    146,
+    10
+   ]
+  },
+  "CUE R/B": {
+   "type": "button",
+   "press": [
+    146,
+    11,
+    127
+   ],
+   "release": [
+    146,
+    11,
+    0
+   ],
+   "led": [
+    146,
+    11
+   ]
+  },
+  "CUE R/B+SHIFT": {
+   "type": "button",
+   "press": [
+    146,
+    75,
+    127
+   ],
+   "release": [
+    146,
+    75,
+    0
+   ],
+   "led": [
+    146,
+    11
+   ]
+  },
+  "PLAY/PAUSE R/B": {
+   "type": "button",
+   "press": [
+    146,
+    12,
+    127
+   ],
+   "release": [
+    146,
+    12,
+    0
+   ],
+   "led": [
+    146,
+    12
+   ]
+  },
+  "PLAY/PAUSE R/B+SHIFT": {
+   "type": "button",
+   "press": [
+    146,
+    76,
+    127
+   ],
+   "release": [
+    146,
+    76,
+    0
+   ],
+   "led": [
+    146,
+    12
+   ]
+  },
+  "SHIFT R/B": {
+   "type": "button",
+   "press": [
+    146,
+    14,
+    127
+   ],
+   "release": [
+    146,
+    14,
+    0
+   ],
+   "led": null
+  },
+  "PLATTER R/B touch": {
+   "type": "button",
+   "press": [
+    146,
+    15,
+    127
+   ],
+   "release": [
+    146,
+    15,
+    0
+   ],
+   "led": null
+  },
+  "PLATTER R/B+SHIFT touch": {
+   "type": "button",
+   "press": [
+    146,
+    79,
+    127
+   ],
+   "release": [
+    146,
+    79,
+    0
+   ],
+   "led": null
+  },
+  "PLATTER R/B": {
+   "type": "relative",
+   "cc": [
+    178,
+    15
+   ],
+   "center": 64
+  },
+  "PLATTER R/B+SHIFT": {
+   "type": "relative",
+   "cc": [
+    178,
+    79
+   ],
+   "center": 64
+  },
+  "VINYL MODE L/C": {
+   "type": "button",
+   "press": [
+    147,
+    1,
+    127
+   ],
+   "release": [
+    147,
+    1,
+    0
+   ],
+   "led": [
+    147,
+    1
+   ]
+  },
+  "VINYL MODE L/C+SHIFT": {
+   "type": "button",
+   "press": [
+    147,
+    65,
+    127
+   ],
+   "release": [
+    147,
+    65,
+    0
+   ],
+   "led": [
+    147,
+    1
+   ]
+  },
+  "IN L/C": {
+   "type": "button",
+   "press": [
+    147,
+    2,
+    127
+   ],
+   "release": [
+    147,
+    2,
+    0
+   ],
+   "led": [
+    147,
+    2
+   ]
+  },
+  "IN L/C+SHIFT": {
+   "type": "button",
+   "press": [
+    147,
+    66,
+    127
+   ],
+   "release": [
+    147,
+    66,
+    0
+   ],
+   "led": [
+    147,
+    2
+   ]
+  },
+  "OUT L/C": {
+   "type": "button",
+   "press": [
+    147,
+    3,
+    127
+   ],
+   "release": [
+    147,
+    3,
+    0
+   ],
+   "led": [
+    147,
+    3
+   ]
+  },
+  "OUT L/C+SHIFT": {
+   "type": "button",
+   "press": [
+    147,
+    67,
+    127
+   ],
+   "release": [
+    147,
+    67,
+    0
+   ],
+   "led": [
+    147,
+    3
+   ]
+  },
+  "RE L/C": {
+   "type": "button",
+   "press": [
+    147,
+    4,
+    127
+   ],
+   "release": [
+    147,
+    4,
+    0
+   ],
+   "led": [
+    147,
+    4
+   ]
+  },
+  "RE L/C+SHIFT": {
+   "type": "button",
+   "press": [
+    147,
+    68,
+    127
+   ],
+   "release": [
+    147,
+    68,
+    0
+   ],
+   "led": [
+    147,
+    4
+   ]
+  },
+  "SYNC L/C": {
+   "type": "button",
+   "press": [
+    147,
+    5,
+    127
+   ],
+   "release": [
+    147,
+    5,
+    0
+   ],
+   "led": [
+    147,
+    5
+   ]
+  },
+  "SYNC L/C+SHIFT": {
+   "type": "button",
+   "press": [
+    147,
+    69,
+    127
+   ],
+   "release": [
+    147,
+    69,
+    0
+   ],
+   "led": [
+    147,
+    5
+   ]
+  },
+  "1 L/C": {
+   "type": "button",
+   "press": [
+    147,
+    6,
+    127
+   ],
+   "release": [
+    147,
+    6,
+    0
+   ],
+   "led": [
+    147,
+    6
+   ]
+  },
+  "1 L/C+SHIFT": {
+   "type": "button",
+   "press": [
+    147,
+    70,
+    127
+   ],
+   "release": [
+    147,
+    70,
+    0
+   ],
+   "led": [
+    147,
+    6
+   ]
+  },
+  "2 L/C": {
+   "type": "button",
+   "press": [
+    147,
+    7,
+    127
+   ],
+   "release": [
+    147,
+    7,
+    0
+   ],
+   "led": [
+    147,
+    7
+   ]
+  },
+  "2 L/C+SHIFT": {
+   "type": "button",
+   "press": [
+    147,
+    71,
+    127
+   ],
+   "release": [
+    147,
+    71,
+    0
+   ],
+   "led": [
+    147,
+    7
+   ]
+  },
+  "3 L/C": {
+   "type": "button",
+   "press": [
+    147,
+    8,
+    127
+   ],
+   "release": [
+    147,
+    8,
+    0
+   ],
+   "led": [
+    147,
+    8
+   ]
+  },
+  "3 L/C+SHIFT": {
+   "type": "button",
+   "press": [
+    147,
+    72,
+    127
+   ],
+   "release": [
+    147,
+    72,
+    0
+   ],
+   "led": [
+    147,
+    8
+   ]
+  },
+  "4 L/C": {
+   "type": "button",
+   "press": [
+    147,
+    9,
+    127
+   ],
+   "release": [
+    147,
+    9,
+    0
+   ],
+   "led": [
+    147,
+    9
+   ]
+  },
+  "4 L/C+SHIFT": {
+   "type": "button",
+   "press": [
+    147,
+    73,
+    127
+   ],
+   "release": [
+    147,
+    73,
+    0
+   ],
+   "led": [
+    147,
+    9
+   ]
+  },
+  "CUP L/C": {
+   "type": "button",
+   "press": [
+    147,
+    10,
+    127
+   ],
+   "release": [
+    147,
+    10,
+    0
+   ],
+   "led": [
+    147,
+    10
+   ]
+  },
+  "CUP L/C+SHIFT": {
+   "type": "button",
+   "press": [
+    147,
+    74,
+    127
+   ],
+   "release": [
+    147,
+    74,
+    0
+   ],
+   "led": [
+    147,
+    10
+   ]
+  },
+  "CUE L/C": {
+   "type": "button",
+   "press": [
+    147,
+    11,
+    127
+   ],
+   "release": [
+    147,
+    11,
+    0
+   ],
+   "led": [
+    147,
+    11
+   ]
+  },
+  "CUE L/C+SHIFT": {
+   "type": "button",
+   "press": [
+    147,
+    75,
+    127
+   ],
+   "release": [
+    147,
+    75,
+    0
+   ],
+   "led": [
+    147,
+    11
+   ]
+  },
+  "PLAY/PAUSE L/C": {
+   "type": "button",
+   "press": [
+    147,
+    12,
+    127
+   ],
+   "release": [
+    147,
+    12,
+    0
+   ],
+   "led": [
+    147,
+    12
+   ]
+  },
+  "PLAY/PAUSE L/C+SHIFT": {
+   "type": "button",
+   "press": [
+    147,
+    76,
+    127
+   ],
+   "release": [
+    147,
+    76,
+    0
+   ],
+   "led": [
+    147,
+    12
+   ]
+  },
+  "SHIFT L/C": {
+   "type": "button",
+   "press": [
+    147,
+    14,
+    127
+   ],
+   "release": [
+    147,
+    14,
+    0
+   ],
+   "led": null
+  },
+  "PLATTER L/C touch": {
+   "type": "button",
+   "press": [
+    147,
+    15,
+    127
+   ],
+   "release": [
+    147,
+    15,
+    0
+   ],
+   "led": null
+  },
+  "PLATTER L/C+SHIFT touch": {
+   "type": "button",
+   "press": [
+    147,
+    79,
+    127
+   ],
+   "release": [
+    147,
+    79,
+    0
+   ],
+   "led": null
+  },
+  "PLATTER L/C": {
+   "type": "relative",
+   "cc": [
+    179,
+    15
+   ],
+   "center": 64
+  },
+  "PLATTER L/C+SHIFT": {
+   "type": "relative",
+   "cc": [
+    179,
+    79
+   ],
+   "center": 64
+  },
+  "VINYL MODE R/D": {
+   "type": "button",
+   "press": [
+    148,
+    1,
+    127
+   ],
+   "release": [
+    148,
+    1,
+    0
+   ],
+   "led": [
+    148,
+    1
+   ]
+  },
+  "VINYL MODE R/D+SHIFT": {
+   "type": "button",
+   "press": [
+    148,
+    65,
+    127
+   ],
+   "release": [
+    148,
+    65,
+    0
+   ],
+   "led": [
+    148,
+    1
+   ]
+  },
+  "IN R/D": {
+   "type": "button",
+   "press": [
+    148,
+    2,
+    127
+   ],
+   "release": [
+    148,
+    2,
+    0
+   ],
+   "led": [
+    148,
+    2
+   ]
+  },
+  "IN R/D+SHIFT": {
+   "type": "button",
+   "press": [
+    148,
+    66,
+    127
+   ],
+   "release": [
+    148,
+    66,
+    0
+   ],
+   "led": [
+    148,
+    2
+   ]
+  },
+  "OUT R/D": {
+   "type": "button",
+   "press": [
+    148,
+    3,
+    127
+   ],
+   "release": [
+    148,
+    3,
+    0
+   ],
+   "led": [
+    148,
+    3
+   ]
+  },
+  "OUT R/D+SHIFT": {
+   "type": "button",
+   "press": [
+    148,
+    67,
+    127
+   ],
+   "release": [
+    148,
+    67,
+    0
+   ],
+   "led": [
+    148,
+    3
+   ]
+  },
+  "RE R/D": {
+   "type": "button",
+   "press": [
+    148,
+    4,
+    127
+   ],
+   "release": [
+    148,
+    4,
+    0
+   ],
+   "led": [
+    148,
+    4
+   ]
+  },
+  "RE R/D+SHIFT": {
+   "type": "button",
+   "press": [
+    148,
+    68,
+    127
+   ],
+   "release": [
+    148,
+    68,
+    0
+   ],
+   "led": [
+    148,
+    4
+   ]
+  },
+  "SYNC R/D": {
+   "type": "button",
+   "press": [
+    148,
+    5,
+    127
+   ],
+   "release": [
+    148,
+    5,
+    0
+   ],
+   "led": [
+    148,
+    5
+   ]
+  },
+  "SYNC R/D+SHIFT": {
+   "type": "button",
+   "press": [
+    148,
+    69,
+    127
+   ],
+   "release": [
+    148,
+    69,
+    0
+   ],
+   "led": [
+    148,
+    5
+   ]
+  },
+  "1 R/D": {
+   "type": "button",
+   "press": [
+    148,
+    6,
+    127
+   ],
+   "release": [
+    148,
+    6,
+    0
+   ],
+   "led": [
+    148,
+    6
+   ]
+  },
+  "1 R/D+SHIFT": {
+   "type": "button",
+   "press": [
+    148,
+    70,
+    127
+   ],
+   "release": [
+    148,
+    70,
+    0
+   ],
+   "led": [
+    148,
+    6
+   ]
+  },
+  "2 R/D": {
+   "type": "button",
+   "press": [
+    148,
+    7,
+    127
+   ],
+   "release": [
+    148,
+    7,
+    0
+   ],
+   "led": [
+    148,
+    7
+   ]
+  },
+  "2 R/D+SHIFT": {
+   "type": "button",
+   "press": [
+    148,
+    71,
+    127
+   ],
+   "release": [
+    148,
+    71,
+    0
+   ],
+   "led": [
+    148,
+    7
+   ]
+  },
+  "3 R/D": {
+   "type": "button",
+   "press": [
+    148,
+    8,
+    127
+   ],
+   "release": [
+    148,
+    8,
+    0
+   ],
+   "led": [
+    148,
+    8
+   ]
+  },
+  "3 R/D+SHIFT": {
+   "type": "button",
+   "press": [
+    148,
+    72,
+    127
+   ],
+   "release": [
+    148,
+    72,
+    0
+   ],
+   "led": [
+    148,
+    8
+   ]
+  },
+  "4 R/D": {
+   "type": "button",
+   "press": [
+    148,
+    9,
+    127
+   ],
+   "release": [
+    148,
+    9,
+    0
+   ],
+   "led": [
+    148,
+    9
+   ]
+  },
+  "4 R/D+SHIFT": {
+   "type": "button",
+   "press": [
+    148,
+    73,
+    127
+   ],
+   "release": [
+    148,
+    73,
+    0
+   ],
+   "led": [
+    148,
+    9
+   ]
+  },
+  "CUP R/D": {
+   "type": "button",
+   "press": [
+    148,
+    10,
+    127
+   ],
+   "release": [
+    148,
+    10,
+    0
+   ],
+   "led": [
+    148,
+    10
+   ]
+  },
+  "CUP R/D+SHIFT": {
+   "type": "button",
+   "press": [
+    148,
+    74,
+    127
+   ],
+   "release": [
+    148,
+    74,
+    0
+   ],
+   "led": [
+    148,
+    10
+   ]
+  },
+  "CUE R/D": {
+   "type": "button",
+   "press": [
+    148,
+    11,
+    127
+   ],
+   "release": [
+    148,
+    11,
+    0
+   ],
+   "led": [
+    148,
+    11
+   ]
+  },
+  "CUE R/D+SHIFT": {
+   "type": "button",
+   "press": [
+    148,
+    75,
+    127
+   ],
+   "release": [
+    148,
+    75,
+    0
+   ],
+   "led": [
+    148,
+    11
+   ]
+  },
+  "PLAY/PAUSE R/D": {
+   "type": "button",
+   "press": [
+    148,
+    12,
+    127
+   ],
+   "release": [
+    148,
+    12,
+    0
+   ],
+   "led": [
+    148,
+    12
+   ]
+  },
+  "PLAY/PAUSE R/D+SHIFT": {
+   "type": "button",
+   "press": [
+    148,
+    76,
+    127
+   ],
+   "release": [
+    148,
+    76,
+    0
+   ],
+   "led": [
+    148,
+    12
+   ]
+  },
+  "SHIFT R/D": {
+   "type": "button",
+   "press": [
+    148,
+    14,
+    127
+   ],
+   "release": [
+    148,
+    14,
+    0
+   ],
+   "led": null
+  },
+  "PLATTER R/D touch": {
+   "type": "button",
+   "press": [
+    148,
+    15,
+    127
+   ],
+   "release": [
+    148,
+    15,
+    0
+   ],
+   "led": null
+  },
+  "PLATTER R/D+SHIFT touch": {
+   "type": "button",
+   "press": [
+    148,
+    79,
+    127
+   ],
+   "release": [
+    148,
+    79,
+    0
+   ],
+   "led": null
+  },
+  "PLATTER R/D": {
+   "type": "relative",
+   "cc": [
+    180,
+    15
+   ],
+   "center": 64
+  },
+  "PLATTER R/D+SHIFT": {
+   "type": "relative",
+   "cc": [
+    180,
+    79
+   ],
+   "center": 64
+  },
+  "NAVIGATION": {
+   "type": "relative",
+   "cc": [
+    176,
+    31
+   ],
+   "center": 64
+  },
+  "S1 VOL": {
+   "type": "absolute",
+   "cc": [
+    176,
+    1
+   ]
+  },
+  "S2 VOL": {
+   "type": "absolute",
+   "cc": [
+    176,
+    2
+   ]
+  },
+  "S3 VOL": {
+   "type": "absolute",
+   "cc": [
+    176,
+    3
+   ]
+  },
+  "S4 VOL": {
+   "type": "absolute",
+   "cc": [
+    176,
+    4
+   ]
+  },
+  "C HI": {
+   "type": "absolute",
+   "cc": [
+    176,
+    5
+   ],
+   "center_tap": 64
+  },
+  "C MID": {
+   "type": "absolute",
+   "cc": [
+    176,
+    6
+   ],
+   "center_tap": 64
+  },
+  "C LOW": {
+   "type": "absolute",
+   "cc": [
+    176,
+    7
+   ],
+   "center_tap": 64
+  },
+  "C FILTER": {
+   "type": "absolute",
+   "cc": [
+    176,
+    8
+   ],
+   "center_tap": 64
+  },
+  "C CH FADER": {
+   "type": "absolute",
+   "cc": [
+    176,
+    9
+   ]
+  },
+  "A HI": {
+   "type": "absolute",
+   "cc": [
+    176,
+    10
+   ],
+   "center_tap": 64
+  },
+  "A MID": {
+   "type": "absolute",
+   "cc": [
+    176,
+    11
+   ],
+   "center_tap": 64
+  },
+  "A LOW": {
+   "type": "absolute",
+   "cc": [
+    176,
+    12
+   ],
+   "center_tap": 64
+  },
+  "A FILTER": {
+   "type": "absolute",
+   "cc": [
+    176,
+    13
+   ],
+   "center_tap": 64
+  },
+  "A CH FADER": {
+   "type": "absolute",
+   "cc": [
+    176,
+    14
+   ]
+  },
+  "B HI": {
+   "type": "absolute",
+   "cc": [
+    176,
+    15
+   ],
+   "center_tap": 64
+  },
+  "B MID": {
+   "type": "absolute",
+   "cc": [
+    176,
+    16
+   ],
+   "center_tap": 64
+  },
+  "B LOW": {
+   "type": "absolute",
+   "cc": [
+    176,
+    17
+   ],
+   "center_tap": 64
+  },
+  "B FILTER": {
+   "type": "absolute",
+   "cc": [
+    176,
+    18
+   ],
+   "center_tap": 64
+  },
+  "B CH FADER": {
+   "type": "absolute",
+   "cc": [
+    176,
+    19
+   ]
+  },
+  "D HI": {
+   "type": "absolute",
+   "cc": [
+    176,
+    20
+   ],
+   "center_tap": 64
+  },
+  "D MID": {
+   "type": "absolute",
+   "cc": [
+    176,
+    21
+   ],
+   "center_tap": 64
+  },
+  "D LOW": {
+   "type": "absolute",
+   "cc": [
+    176,
+    22
+   ],
+   "center_tap": 64
+  },
+  "D FILTER": {
+   "type": "absolute",
+   "cc": [
+    176,
+    23
+   ],
+   "center_tap": 64
+  },
+  "D CH FADER": {
+   "type": "absolute",
+   "cc": [
+    176,
+    24
+   ]
+  },
+  "CROSSFADER": {
+   "type": "absolute",
+   "cc": [
+    176,
+    25
+   ]
+  },
+  "MASTER": {
+   "type": "absolute",
+   "cc": [
+    176,
+    26
+   ]
+  },
+  "BOOTH": {
+   "type": "absolute",
+   "cc": [
+    176,
+    27
+   ]
+  },
+  "PH VOL": {
+   "type": "absolute",
+   "cc": [
+    176,
+    28
+   ]
+  },
+  "CUE MIX": {
+   "type": "absolute",
+   "cc": [
+    176,
+    29
+   ]
+  },
+  "CF CURVE": {
+   "type": "absolute",
+   "cc": [
+    176,
+    30
+   ]
+  },
+  "C PEAK": {
+   "type": "light",
+   "led": [
+    144,
+    46
+   ]
+  },
+  "A PEAK": {
+   "type": "light",
+   "led": [
+    144,
+    47
+   ]
+  },
+  "B PEAK": {
+   "type": "light",
+   "led": [
+    144,
+    48
+   ]
+  },
+  "D PEAK": {
+   "type": "light",
+   "led": [
+    144,
+    49
+   ]
+  },
+  "LEVEL L": {
+   "type": "meter",
+   "cc": [
+    176,
+    32
+   ]
+  },
+  "LEVEL R": {
+   "type": "meter",
+   "cc": [
+    176,
+    33
+   ]
+  }
+ },
+ "unverified": [
+  {
+   "name": "knob centre notes",
+   "bytes": [
+    [
+     144,
+     5,
+     127
+    ],
+    [
+     144,
+     6,
+     127
+    ],
+    [
+     144,
+     7,
+     127
+    ],
+    [
+     144,
+     8,
+     127
+    ],
+    [
+     144,
+     29,
+     127
+    ]
+   ],
+   "note": "in the spreadsheet (knob 'MID IN/OUT'), not in the manual; not decoded"
+  }
+ ]
+}

@@ -40,7 +40,21 @@ the data root is short (`~/mocap-data`).
 
 ## Status
 
-The `mvp` initiative is in progress; everything else is planned, no code yet. It's off the critical path to the camera decision.
+**Control surface (2026-11-22, version 0.1.51):** `control_surface/` is a
+Blender extension that turns the DJ-Tech 4-Mix MIDI controller into an
+extension of Blender's interface (buttons → operators, LEDs ← Blender
+state).
+
+## Documentation
+
+- [`doc/architecture.md`](doc/architecture.md) — the repository's parts and
+  how they fit (diagram `doc/diagrams/mocap-blender-overview.drawio`).
+- [`control_surface/docs/`](control_surface/docs/README.md) — the control
+  surface: specification, usage, testing, draw.io diagrams (components,
+  classes, flows, sequences, state machines).
+- `control_surface/CLAUDE.md` — as-built notes, file by file.
+
+The `mvp` initiative's tasks are done and it is on hold until the human model exists (2026-11-03). It's off the critical path to the camera decision.
 Retargeting to character rigs and links to a database are phase 2. Plan:
 [`initiatives/baseline/`](initiatives/baseline/baseline.md).
 Tool integration (characters, sets, cameras, asset versioning, all driven by an
