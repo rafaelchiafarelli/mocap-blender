@@ -5,6 +5,7 @@ bpy.app timer (every 20 ms, main thread) drains it into the engine and drives
 the LEDs, because bpy must not be called from other threads.
 """
 
+import json
 import os
 import queue
 import tempfile
@@ -14,7 +15,7 @@ from pathlib import Path
 import bpy
 from mathutils import Matrix, Vector
 
-from . import add_menu, adjust, grab, grid_sizes, knob_select, menu_window, props_menu, snap, tour
+from . import add_config, add_menu, adjust, cut_monitor, cutting, grab, grid_sizes, knob_select, menu_window, oswindow, pad_objects, pads, props_menu, smc_pad, snap, surface_windows, targets, tour, trace
 
 grab.END_TOOLS_HOOKS.append(adjust.end)
 from .engine import Engine, Mapping
@@ -24,6 +25,8 @@ HERE = Path(__file__).resolve().parent
 DEFAULT_MAPPING = HERE / "mappings" / "blender_modes.json"
 TICK_S = 0.02
 MAX_MESSAGES_PER_TICK = 256
+PAD_TICK_S = 0.004  # a tick spends at most this long exchanging settings with the device
+PAD_RESTORE_S = 2.0  # at most this long to give a device its settings back on Disconnect
 
 
 def _object_mode():
@@ -67,13 +70,35 @@ def _orbit_selection():
     return bool(bpy.context.preferences.inputs.use_rotate_around_active)
 
 
-def _grab_axis():
+def _grab_of(target):
+    """The running grab if it moves `target` (SELECTION / CURSOR), else None."""
     g = grab.state()
+    return g if g and g["target"] == target else None
+
+
+def _grab_axis():
+    g = _grab_of("SELECTION")
     return g["axis"] if g else "NONE"
 
 
+def _cursor_axis():
+    """The cursor grab's axis (deck A 1-4: FREE / X / Y / Z), else NONE."""
+    g = _grab_of("CURSOR")
+    return g["axis"] if g else "NONE"
+
+
+def tool_on():
+    """Deck C has a tool on: a grab of the selection runs, or scale/rotate is armed (OUT blinks)."""
+    return (_grab_of("SELECTION") is not None or grab.tool_mode("SCALE") != "OFF"
+            or grab.tool_mode("ROTATE") != "OFF")
+
+
 STATES = {
-    "grabbing": lambda: grab.state() is not None,
+    "grabbing": lambda: _grab_of("SELECTION") is not None,
+    "cursor_grabbing": lambda: _grab_of("CURSOR") is not None,
+    "grab_changed": lambda: _grab_of("SELECTION") is not None and grab.changed(),
+    "cursor_changed": lambda: cursor_changed(),
+    "tool_on": lambda: tool_on(),
     "scale_mode": lambda: grab.tool_mode("SCALE"),
     "rotate_mode": lambda: grab.tool_mode("ROTATE"),
     "grab_snap": grab.snap_on,
@@ -86,13 +111,25 @@ STATES = {
     "sync_mode": grab.sync_mode,
     "cage": grab.cage_on,
     "add_menu": add_menu.is_open,
+    "add_config": lambda: props_menu.config_open(),
     "grab_axis": _grab_axis,
-    "cursor_axis": lambda: _cursor_axis,
+    "cursor_axis": lambda: _cursor_axis(),
     "cursor_pick": lambda: cursor_pick(),
+    "cursor_moving": lambda: cursor_moving(),
     "snap_mode": lambda: snap.mode(),
     "object_mode": _object_mode, "view_perspective": _view_perspective,
     "view_axis": _view_axis, "orbit_selection": _orbit_selection,
+    # Arduino Micro (multi-device task 1): shown by the overlay, no LEDs
+    "shading": lambda: _shading(), "xray": lambda: _xray(),
+    "playing": lambda: _playing(),
+    "local_view": lambda: bool(_view3d() and _view3d()[1].spaces.active.local_view),
+    "key_interpolation": lambda: _key_interpolation(), "key_easing": lambda: _key_easing(),
+    # floating windows and overlay (multi-device tasks 10, 13)
+    "frame": lambda: bpy.context.scene.frame_current if bpy.context.scene else 0,
+    "marker": lambda: _marker_here(),
+    "grid": lambda: grid_sizes.label(grid_size()),
 }
+STATES.update(cutting.STATES)  # shots, loop, cameras (epic direction)
 
 
 def read_state(name):
@@ -215,7 +252,6 @@ def tool_toggle(mode):
 
 # --- 3D cursor (deck A, task 43) ----------------------------------------------
 
-_cursor_axis = "NONE"  # X / Y / Z: the axis the left platter (deck A) moves the 3D cursor along
 
 
 def cursor_to_mouse():
@@ -254,20 +290,75 @@ def cursor_pick():
     return _pick is not None
 
 
+def cursor_moving():
+    """Deck A moves the 3D cursor: its grab (1-4) or the vertex pick (OUT blinks)."""
+    return _grab_of("CURSOR") is not None or _pick is not None
+
+
+def cursor_changed():
+    """SYNC L/A lit (task 57): the cursor grab is away from its record, or the
+    vertex pick is on another vertex than the recorded one."""
+    if _grab_of("CURSOR") is not None:
+        return grab.changed()
+    if _pick is not None:
+        return (bpy.context.scene.cursor.location - _pick["saved"]).length > 1e-6
+    return False
+
+
+def cursor_grab_start(axis):
+    """1/2/3/4 (deck A, task 56): move the 3D cursor like deck C moves an object:
+    free (the mouse in the view plane) or along X/Y/Z, mouse + platter; a running
+    grab of the selection is confirmed where it is, the vertex pick ends."""
+    global _pick, _cup_at
+    if grab.state() is not None:
+        grab.request("confirm")
+    _pick, _cup_at = None, None
+    return run_operator("control_surface.grab_cursor", {"mode": "MOVE", "axis": axis}, "INVOKE_DEFAULT")
+
+
+def cursor_save():
+    """SYNC (deck A, task 56): record where the cursor is now; its grab or pick goes on."""
+    if _grab_of("CURSOR") is not None:
+        return grab.request("save")
+    if _pick is not None:
+        _pick["saved"] = bpy.context.scene.cursor.location.copy()
+    return {"FINISHED"}
+
+
+def cursor_out():
+    """OUT (deck A, task 56): the cursor back where it was last recorded (the
+    start, or the last SYNC); its grab or pick ends."""
+    global _pick, _cup_at
+    if _grab_of("CURSOR") is not None:
+        return grab.request("abandon")
+    if _pick is not None:
+        bpy.context.scene.cursor.location = _pick["saved"]
+        _pick, _cup_at = None, None
+        _redraw()
+    return {"FINISHED"}
+
+
+def _cursor_grab_end():
+    """Another deck A function takes over: the cursor grab ends where it is."""
+    if _grab_of("CURSOR") is not None:
+        grab.request("confirm")
+
+
 def _cup_lit(now):
     """The second CUP counts while the first one's LED is still lit (task 51)."""
-    if _session is not None:
-        return _session.engine.flashing(CUP_CONTROL)
+    s = session_for("dj_tech_4mix")
+    if s is not None:
+        return s.engine.flashing(CUP_CONTROL)
     return now - _cup_at <= CUP_AGAIN_S
 
 
 def cursor_cup():
     """CUP (deck A): the 3D cursor to the active object; CUP again while its
-    LED is lit: pick one of its vertices with the platter (CUP blinks); CUP
-    again: done, the cursor stays there."""
+    LED is lit: pick one of its vertices with the platter (CUP blinks); SYNC
+    records, OUT goes back to the recorded vertex and ends (task 56: CUP no
+    longer ends it)."""
     global _cup_at, _pick
     if _pick is not None:
-        _pick = None
         return {"FINISHED"}
     now = time.monotonic()
     if _cup_at is not None and _cup_lit(now):
@@ -276,7 +367,8 @@ def cursor_cup():
         order = tour.vertex_tour(co, bpy.context.scene.cursor.location)
         if not order:
             raise RuntimeError("the active object has no vertices")
-        _pick = {"points": [Vector(co[i]) for i in order], "index": 0, "acc": 0.0}
+        _pick = {"points": [Vector(co[i]) for i in order], "index": 0, "acc": 0.0,
+                 "saved": bpy.context.scene.cursor.location.copy()}
         bpy.context.scene.cursor.location = _pick["points"][0]
         _redraw()
         return {"FINISHED"}
@@ -299,39 +391,6 @@ def cursor_pick_step(pulses):
         _pick["index"] = (_pick["index"] + n) % len(pts)
         bpy.context.scene.cursor.location = pts[_pick["index"]]
         _redraw()
-    return {"FINISHED"}
-
-
-def cursor_axis_toggle(axis):
-    """2/3/4 (deck A): the platter moves the 3D cursor along X/Y/Z; the same button again: off."""
-    global _cursor_axis
-    _cursor_axis = "NONE" if _cursor_axis == axis else axis
-    return {"FINISHED"}
-
-
-_cursor_free = None  # (axis index, unsnapped coordinate, coordinate shown) of the grid walk
-
-
-def cursor_move(amount):
-    """Left platter (deck A): the 3D cursor along the chosen global axis, in metres.
-    Grid snapping (VINYL lit): the platter moves an unsnapped coordinate and the
-    cursor shows it rounded to the viewport grid (`grid_size`, S2 VOL), so a
-    1 cm step still crosses a 1 m grid."""
-    global _cursor_free
-    if _cursor_axis not in ("X", "Y", "Z"):
-        return {"FINISHED"}
-    loc = bpy.context.scene.cursor.location
-    i = "XYZ".index(_cursor_axis)
-    if snap.mode() == "grid":
-        if _cursor_free is None or _cursor_free[0] != i or abs(_cursor_free[2] - loc[i]) > 1e-9:
-            _cursor_free = (i, loc[i], loc[i])   # the cursor was moved by something else
-        free = _cursor_free[1] + amount
-        loc[i] = snap.round_to(free, grid_size())
-        _cursor_free = (i, free, loc[i])
-    else:
-        loc[i] += amount
-        _cursor_free = None
-    _redraw()
     return {"FINISHED"}
 
 
@@ -396,6 +455,8 @@ def _grid_note_show(text):
         bpy.app.timers.register(_grid_note_check, first_interval=0.25)
 
 
+@trace.traced("glue._grid_note_check")
+@oswindow.not_nested
 def _grid_note_check():
     global _grid_note, _grid_note_handle
     if _grid_note is not None and time.monotonic() <= _grid_note[1]:
@@ -409,10 +470,12 @@ def _grid_note_check():
 
 
 def step_value():
-    """The `step` scale (S1 VOL), 0.01 m without a session."""
-    if _session is None:
-        return 0.01
-    return _session.engine.scales.get("step", 0.01)
+    """The `step` scale of the session whose event is running, else of any session that
+    has one (the 4-Mix's S1 VOL), else 1 cm. Each device keeps its own step (decision D3)."""
+    for s in ([_current] if _current is not None else []) + list(_sessions.values()):
+        if "step" in s.engine.scales:
+            return s.engine.scales["step"]
+    return 0.01
 
 
 class CONTROLSURFACE_OT_cursor_to_mouse(bpy.types.Operator):
@@ -449,6 +512,16 @@ def move_start(axis):
     """1-4 with no tool armed: a move grab; the other tools go off."""
     grab.end_tools()
     return grab_start("MOVE", axis)
+
+
+def tool_out():
+    """OUT (deck C, task 56): leave and abandon — a running grab of the
+    selection goes back to its recorded state (the start, or the last SYNC) —
+    and the deck's tool goes off."""
+    if _grab_of("SELECTION") is not None:
+        grab.request("abandon")
+    grab.end_tools()
+    return {"FINISHED"}
 
 
 _delete_armed = None  # (mode, selection) when OUT was pressed once, else None
@@ -490,14 +563,22 @@ AXIS_OFF_KEYS = ("CUP L/A", "CUE L/A", "PLAY/PAUSE L/A")  # with or without SHIF
 
 def on_event(cid, event):
     """Every decoded event of the owning Blender, before its bindings: any key
-    other than an OUT (on any deck, platter touches excepted) disarms the delete;
-    deck A's CUP / CUE / PLAY/PAUSE turn the cursor axis (2/3/4) off (task 51)."""
-    global _cursor_axis
+    other than an OUT of decks A–C (platter touches excepted; deck D's OUT ends a
+    shot, epic direction) disarms the delete;
+    deck A's CUP / CUE / PLAY/PAUSE end the cursor grab where it is (task 51;
+    task 56: the grab, before the axis); deck A's IN (the Add menu) ends it and
+    the vertex pick (task 54)."""
+    global _pick
     if event == "press" and cid.split("+")[0] in AXIS_OFF_KEYS:
-        _cursor_axis = "NONE"
-    if (_delete_armed is not None and event == "press" and not cid.startswith("OUT ")
+        _cursor_grab_end()
+    if event == "press" and cid == "IN L/A":  # the Add menu interrupts the 3D cursor (task 54)
+        _cursor_grab_end()
+        _pick = None
+    if (_delete_armed is not None and event == "press"
+            and (not cid.startswith("OUT ") or cid.startswith("OUT R/D"))  # deck D's OUT ends a shot
             and not cid.endswith(" touch")):
         _delete_disarm()
+    cutting.on_event(cid, event)  # any other key disarms deck D's cut delete (epic direction)
 
 
 def _delete_disarm():
@@ -623,6 +704,282 @@ def _props_out_up():
     return props_menu.close_all() if held >= LONG_PRESS_S else props_menu.cancel()
 
 
+# --- Arduino Micro: global controls (multi-device task 1) ---------------------
+
+SHADINGS = ("WIREFRAME", "SOLID", "MATERIAL", "RENDERED")
+INTERPOLATIONS = ("CONSTANT", "LINEAR", "BEZIER", "SINE", "QUAD", "CUBIC", "QUART", "QUINT",
+                  "EXPO", "CIRC", "BACK", "BOUNCE", "ELASTIC")
+EASINGS = ("AUTO", "EASE_IN", "EASE_OUT", "EASE_IN_OUT")
+KEY_EDITORS = ("GRAPH_EDITOR", "DOPESHEET_EDITOR")
+
+
+def _shading():
+    place = _view3d()
+    return place[1].spaces.active.shading.type if place else "NONE"
+
+
+def _xray():
+    place = _view3d()
+    if not place:
+        return False
+    sh = place[1].spaces.active.shading
+    return bool(sh.show_xray_wireframe if sh.type == "WIREFRAME" else sh.show_xray)
+
+
+def shading_step(delta):
+    """ENC 2: Wireframe -> Solid -> Material -> Rendered of the first 3D View (stops at the ends)."""
+    place = _view3d()
+    if not place:
+        return {"CANCELLED"}
+    sh = place[1].spaces.active.shading
+    i = SHADINGS.index(sh.type) if sh.type in SHADINGS else 1
+    sh.type = SHADINGS[max(0, min(len(SHADINGS) - 1, i + (1 if delta > 0 else -1)))]
+    return {"FINISHED"}
+
+
+def shading_cycle():
+    """BTN 5 (0.1.63): Wireframe -> Solid -> Material -> Rendered -> Wireframe of the first 3D View."""
+    place = _view3d()
+    if not place:
+        return {"CANCELLED"}
+    sh = place[1].spaces.active.shading
+    i = SHADINGS.index(sh.type) if sh.type in SHADINGS else 0
+    sh.type = SHADINGS[(i + 1) % len(SHADINGS)]
+    return {"FINISHED"}
+
+
+def _playing():
+    """Playback runs (the timer has no screen in its context: the 3D View's window's)."""
+    scr = bpy.context.screen or (_view3d()[0].screen if _view3d() else None)
+    return bool(scr is not None and scr.is_animation_playing)
+
+
+def _stop_playback():
+    """Pause a running playback where it is (the frame stays)."""
+    scr = bpy.context.screen or (_view3d()[0].screen if _view3d() else None)
+    if scr is not None and scr.is_animation_playing:
+        run_operator("screen.animation_cancel", {"restore_frame": False})
+
+
+def frame_step(delta):
+    """ENC 3 (0.1.63): pause the playback if it runs, then one frame forward / back."""
+    _stop_playback()
+    sc = bpy.context.scene
+    sc.frame_set(sc.frame_current + (1 if delta > 0 else -1))
+    return {"FINISHED"}
+
+
+def second_step(delta):
+    """ENC 1 (0.1.63): one second of frames (the scene's fps) forward / back, kept between
+    the scene's start and end frames."""
+    sc = bpy.context.scene
+    fps = max(1, round(sc.render.fps / (sc.render.fps_base or 1.0)))
+    f = sc.frame_current + (fps if delta > 0 else -fps)
+    sc.frame_set(max(sc.frame_start, min(sc.frame_end, f)))
+    return {"FINISHED"}
+
+
+def marker_add():
+    """ENC 3 push (0.1.63): a timeline marker on the current frame, named like Blender's
+    (F_<frame>); nothing if one is already there."""
+    sc = bpy.context.scene
+    f = sc.frame_current
+    if any(m.frame == f for m in sc.timeline_markers):
+        return {"FINISHED"}
+    sc.timeline_markers.new(f"F_{f:02d}", frame=f)
+    return {"FINISHED"}
+
+
+def marker_step(delta):
+    """ENC 2 (0.1.63): to the next / previous marker; with none that way, to the end / start
+    frame of the scene."""
+    sc = bpy.context.scene
+    f = sc.frame_current
+    frames = [m.frame for m in sc.timeline_markers]
+    if delta > 0:
+        later = [x for x in frames if x > f]
+        sc.frame_set(min(later) if later else sc.frame_end)
+    else:
+        earlier = [x for x in frames if x < f]
+        sc.frame_set(max(earlier) if earlier else sc.frame_start)
+    return {"FINISHED"}
+
+
+def _marker_here():
+    sc = bpy.context.scene
+    if sc is None:
+        return "NONE"
+    return next((m.name for m in sc.timeline_markers if m.frame == sc.frame_current), "NONE")
+
+
+MAIN_INTERPOLATIONS = ("CONSTANT", "LINEAR", "BEZIER")
+
+
+def interpolation_cycle():
+    """ENC 2 push (0.1.63): the keys' interpolation Constant -> Linear -> Bezier -> Constant."""
+    keys = _target_keys()
+    if not keys:
+        raise RuntimeError("no keyframes (select keys in the Graph Editor / Dope Sheet, or go to a keyed frame)")
+    cur = keys[0].interpolation
+    new = MAIN_INTERPOLATIONS[(MAIN_INTERPOLATIONS.index(cur) + 1) % 3] if cur in MAIN_INTERPOLATIONS else "CONSTANT"
+    for kp in keys:
+        kp.interpolation = new
+    for area in [a for w in bpy.context.window_manager.windows for a in w.screen.areas]:
+        area.tag_redraw()
+    return {"FINISHED"}
+
+
+def keyframe_step(next):
+    """BTN 2 / BTN 3 (0.1.63): the playhead to the previous / next keyframe; quietly nothing
+    when there is none (Blender's keyframe_jump cancels, which would show as an error)."""
+    try:
+        run_operator("screen.keyframe_jump", {"next": bool(next)})
+    except RuntimeError:
+        pass
+    return {"FINISHED"}
+
+
+def _fcurves(obj):
+    """The F-curves of an object's action (Blender 4.4+ slotted actions, else the legacy list)."""
+    ad = obj.animation_data
+    act = ad.action if ad else None
+    if act is None:
+        return []
+    try:
+        from bpy_extras.anim_utils import action_get_channelbag_for_slot
+    except ImportError:
+        return list(getattr(act, "fcurves", ()))
+    bag = action_get_channelbag_for_slot(act, ad.action_slot)
+    return list(bag.fcurves) if bag else []
+
+
+def has_key(obj):
+    """The object has a keyframe on the current frame."""
+    frame = bpy.context.scene.frame_current
+    for fc in _fcurves(obj):
+        points, low, high = fc.keyframe_points, 0, len(fc.keyframe_points)
+        while low < high:  # the keys are sorted; a capture has thousands
+            mid = (low + high) // 2
+            if points[mid].co.x < frame - 0.5:
+                low = mid + 1
+            else:
+                high = mid
+        if low < len(points) and points[low].co.x < frame + 0.5:
+            return True
+    return False
+
+
+def _key_editor_open():
+    wm = bpy.context.window_manager
+    return any(a.type in KEY_EDITORS for w in (wm.windows if wm else ()) for a in w.screen.areas)
+
+
+def _target_keys():
+    """ENC 3's keys: the keys selected in an open Graph Editor / Dope Sheet, else the keys on
+    the current frame; of the selected objects (in Pose Mode, of the selected bones only)."""
+    ctx = bpy.context
+    selected_only = _key_editor_open()
+    frame = ctx.scene.frame_current
+    keys = []
+    for obj in ctx.selected_objects or ([ctx.view_layer.objects.active] if ctx.view_layer.objects.active else []):
+        bones = None
+        if obj.mode == "POSE":
+            bones = {b.name for b in obj.data.bones if b.select} if hasattr(obj.data, "bones") else None
+        for fc in _fcurves(obj):
+            if bones is not None and fc.data_path.startswith("pose.bones["):
+                name = fc.data_path.split('"')[1] if '"' in fc.data_path else ""
+                if name not in bones:
+                    continue
+            for kp in fc.keyframe_points:
+                if (kp.select_control_point if selected_only else abs(kp.co.x - frame) < 0.5):
+                    keys.append(kp)
+    return keys
+
+
+def _keys_step(attr, values, delta=None):
+    keys = _target_keys()
+    if not keys:
+        raise RuntimeError("no keyframes (select keys in the Graph Editor / Dope Sheet, or go to a keyed frame)")
+    cur = getattr(keys[0], attr)
+    i = values.index(cur) if cur in values else 0
+    if delta is None:  # cycle
+        new = values[(i + 1) % len(values)]
+    else:  # stop at the ends
+        new = values[max(0, min(len(values) - 1, i + (1 if delta > 0 else -1)))]
+    for kp in keys:
+        setattr(kp, attr, new)
+    for fc_area in [a for w in bpy.context.window_manager.windows for a in w.screen.areas]:
+        fc_area.tag_redraw()
+    _keys_note[0] = f"{attr}: {new} ({len(keys)} keys)"
+    return {"FINISHED"}
+
+
+_keys_note = [""]
+
+
+def interpolation_step(delta):
+    """ENC 3: the keys' interpolation, Constant -> Linear -> Bezier -> Sine -> ... (stops at the ends)."""
+    return _keys_step("interpolation", INTERPOLATIONS, delta)
+
+
+def easing_cycle():
+    """ENC 3 push: the keys' easing, Auto -> In -> Out -> In-Out -> Auto."""
+    return _keys_step("easing", EASINGS)
+
+
+def _key_interpolation():
+    try:
+        keys = _target_keys()
+    except Exception:
+        return "NONE"
+    return keys[0].interpolation if keys else "NONE"
+
+
+def _key_easing():
+    try:
+        keys = _target_keys()
+    except Exception:
+        return "NONE"
+    return keys[0].easing if keys else "NONE"
+
+
+def _end_controller_work():
+    global _pick
+    """Before Undo/Redo: end everything the controllers hold (a grab, an adjust, the added
+    object's settings, the menus, the vertex pick), since Blender's undo replaces the data
+    they point at (ed.undo during an adjust crashed Blender, 2026-11-21)."""
+    grab.end_tools()
+    adjust.end()
+    add_config.end()
+    if add_menu.is_open():
+        add_menu.close_all()
+    if props_menu.is_open():
+        props_menu.close_all()
+    _pick = None
+    _delete_disarm()
+
+
+def _undo(op):
+    _end_controller_work()
+    place = _view3d()
+    fn = getattr(bpy.ops.ed, op)
+    if place:
+        with bpy.context.temp_override(window=place[0]):
+            return fn()
+    return fn()
+
+
+def undo():
+    """BTN 2 tap: Blender's Undo (ed.undo from the timer works with nothing held, probed
+    2026-11-29)."""
+    return _undo("undo")
+
+
+def redo():
+    """BTN 2 held 0.5 s: Blender's Redo."""
+    return _undo("redo")
+
+
 ACTIONS = {
     "props_toggle": lambda: props_menu.toggle(),
     "props_step": lambda pulses, amount=0.01: props_menu.step(pulses, amount),
@@ -649,8 +1006,9 @@ ACTIONS = {
     "tool_toggle": tool_toggle,
     "move_start": move_start,
     "cursor_to_mouse": cursor_to_mouse,
-    "cursor_axis_toggle": cursor_axis_toggle,
-    "cursor_move": cursor_move,
+    "cursor_grab_start": cursor_grab_start,
+    "cursor_save": cursor_save,
+    "cursor_out": cursor_out,
     "grid_set": grid_set,
     "cursor_cup": cursor_cup,
     "cursor_pick_step": cursor_pick_step,
@@ -659,6 +1017,9 @@ ACTIONS = {
     "cage_step": lambda delta: grab.cage_step(delta),
     "rotate_tip": lambda pulses: grab.rotate_tip(pulses),
     "rotate_snap_on": lambda: grab.rotate_snap_on(),
+    "rotate_snap_off": lambda: grab.rotate_snap_off(),
+    "grab_save": lambda: grab.request("save"),
+    "tool_out": lambda: tool_out(),
     "grab_start": grab_start,
     "grab_confirm": lambda: grab.request("confirm"),
     "grab_axis": lambda axis: grab.request("axis", axis=axis),
@@ -666,7 +1027,13 @@ ACTIONS = {
     "select_by_knob": select_by_knob,
     "camera_move": camera_move, "view_move": view_move,
     "view_projection": view_projection, "orbit_selection_toggle": orbit_selection_toggle,
+    "shading_step": shading_step, "interpolation_step": interpolation_step,
+    "shading_cycle": shading_cycle, "frame_step": frame_step, "second_step": second_step,
+    "marker_add": marker_add, "marker_step": marker_step, "interpolation_cycle": interpolation_cycle,
+    "keyframe_step": keyframe_step,
+    "easing_cycle": easing_cycle, "undo": undo, "redo": redo,
 }
+ACTIONS.update(cutting.ACTIONS)  # the cutting desk (epic direction)
 
 
 def _redraw():
@@ -697,21 +1064,32 @@ def _view3d():
     return None
 
 
-def run_operator(name, args, call="EXEC_DEFAULT"):
+def run_operator(name, args, call="EXEC_DEFAULT", undo=False):
     """Run bpy.ops.<name>(**args) in a 3D View context.
 
     call is Blender's execution context: EXEC_DEFAULT, or INVOKE_DEFAULT for
     operators that only have an invoke (e.g. view3d.view_pan), which otherwise
     fail with "Invalid operator call".
+    undo: bpy.ops' own flag. Without it a call from the timer makes no undo
+    step and is not registered as the last operator (Blender's "Adjust Last
+    Operation" stays on the one before; task 52).
     """
     module, op_name = name.split(".", 1)
     op = getattr(getattr(bpy.ops, module), op_name)
     place = _view3d()
+    if place and undo:
+        # No area in the context: a registered operator makes Blender lay out
+        # its Adjust Last Operation panel in the context's area at once, which
+        # from the timer can have no GPU context (the 4-Mix window had just
+        # closed) and crashed in GPU_matrix_ortho_set (2026-11-23, Circle).
+        # Without an area the panel is laid out on the next normal redraw.
+        with bpy.context.temp_override(window=place[0], area=None, region=None):
+            return op(call, undo, **args)
     if place:
         win, area, region = place
         with bpy.context.temp_override(window=win, area=area, region=region):
-            return op(call, **args)
-    return op(call, **args)  # background / no 3D View
+            return op(call, undo, **args)
+    return op(call, undo, **args)  # background / no 3D View
 
 
 # --- Two Blenders on one controller ------------------------------------------
@@ -719,8 +1097,40 @@ def run_operator(name, args, call="EXEC_DEFAULT"):
 # 2026-11-21), so two connected Blenders would both act and both drive the
 # LEDs. The controller belongs to the Blender that was focused last: each one
 # writes its pid to a shared file when its window is in the foreground.
-OWNER_FILE = os.path.join(tempfile.gettempdir(), "control_surface_owner.txt")
+OWNER_FILE = os.path.join(tempfile.gettempdir(), "control_surface_owner.txt")  # the 4-Mix's
+
+
+def owner_file(device):
+    """One owner file per device (multi-device task 2); the 4-Mix keeps the old name."""
+    if device == "dj_tech_4mix":
+        return OWNER_FILE
+    return os.path.join(tempfile.gettempdir(), f"control_surface_owner_{device}.txt")
 DEBUG_LOG = os.path.join(tempfile.gettempdir(), "control_surface_midi.log")
+FAULT_LOG = os.path.join(tempfile.gettempdir(), "control_surface_fault.log")
+_fault_file = None  # kept open while connected: faulthandler writes into it on a crash
+
+
+def _fault_on():
+    """On a hard crash (access violation, also in a WinMM callback thread) Python's
+    faulthandler writes every thread's Python stack to FAULT_LOG (0.1.64, after the
+    crash of 2026-11-29 with two devices: Blender's own crash file had no Python stack)."""
+    global _fault_file
+    import faulthandler
+    if _fault_file is None:
+        _fault_file = open(FAULT_LOG, "a", encoding="utf-8")
+    _fault_file.write(f"--- faulthandler on, pid {os.getpid()}, {time.strftime('%Y-%m-%d %H:%M:%S')}, "
+                      f"devices {sorted(_sessions)}\n")
+    _fault_file.flush()
+    faulthandler.enable(file=_fault_file, all_threads=True)
+
+
+def _fault_off():
+    global _fault_file
+    import faulthandler
+    if _fault_file is not None:
+        faulthandler.disable()
+        _fault_file.close()
+        _fault_file = None
 
 
 def _foreground_is_me():
@@ -736,17 +1146,17 @@ def _foreground_is_me():
         return True
 
 
-def owner_is_me():
+def owner_is_me(path=OWNER_FILE):
     """Claim the controller when focused; True if this Blender owns it."""
     me = str(os.getpid())
     try:
-        with open(OWNER_FILE, encoding="ascii") as f:
+        with open(path, encoding="ascii") as f:
             owner = f.read().strip()
     except OSError:
         owner = ""
     if owner != me and (_foreground_is_me() or not owner):
         try:
-            with open(OWNER_FILE, "w", encoding="ascii") as f:
+            with open(path, "w", encoding="ascii") as f:
                 f.write(me)
             owner = me
         except OSError:
@@ -762,26 +1172,52 @@ class Session:
         mapping = Mapping.load(mapping_path)
         profile = Profile.load(HERE / "devices" / f"{mapping.device}.json")
         mapping.validate(profile, set(STATES), set(ACTIONS))
+        rules = None
+        if "pads" in mapping.data:  # task 7: checked before any port is opened
+            if profile.state != "smc_pad":
+                raise pads.RulesError("pads: this device has none")
+            rules = pads.Rules(mapping.data["pads"])
         self.port_names = ("", "")
+        self.sysex_queue = queue.SimpleQueue()
         if midi_in is None or midi_out is None:
             from . import winmm
 
             ins, outs = winmm.list_ports()
-            i, o = winmm.find_port(ins, profile.port_name_contains), winmm.find_port(outs, profile.port_name_contains)
+            accept = None
+            if profile.usb_product:  # fix 0000fc: never a look-alike port of another device
+                from . import usb_names
+
+                products = usb_names.products()
+
+                def accept(name):
+                    return usb_names.accept(name, profile.usb_product, products)
+            i = winmm.find_port(ins, profile.port_name_contains, accept)
+            o = winmm.find_port(outs, profile.port_name_contains, accept)
             if i is None or o is None:
+                if accept is not None:
+                    seen = {n: sorted(usb_names.product_of(n, products)) or "unknown"
+                            for n in ins + outs if profile.port_name_contains.lower() in n.lower()}
+                    raise winmm.MidiError(
+                        f"{profile.device} not found: no port of the USB device {profile.usb_product}. "
+                        f"Ports with '{profile.port_name_contains}' in the name and their USB device: "
+                        f"{seen or 'none'}"
+                    )
                 raise winmm.MidiError(
                     f"{profile.device} not found. Inputs: {ins or 'none'}; outputs: {outs or 'none'}"
                 )
             midi_out = winmm.MidiOut(o)
             try:
-                midi_in = winmm.MidiIn(i, lambda *m: self.queue.put(m))
+                midi_in = winmm.MidiIn(i, lambda *m: self.queue.put(m),
+                                       self.sysex_queue.put if profile.state else None)
             except Exception:
                 midi_out.close()
                 raise
             self.port_names = (ins[i], outs[o])
         self.midi_in, self.midi_out = midi_in, midi_out
         # Injected ports (tests) never share the controller with another Blender.
-        self.owner = owner_is_me if self.port_names != ("", "") else (lambda: True)
+        self.key = Path(mapping_path).stem  # the session's name: its mapping file
+        path = owner_file(mapping.device)
+        self.owner = (lambda: owner_is_me(path)) if self.port_names != ("", "") else (lambda: True)
 
         self.debug = None  # an open log file while debugging
         self._debug_state = None
@@ -792,14 +1228,33 @@ class Session:
                 midi_out.send(*m)
             self._log("OUT" if self.engine.active else "out(standby, not sent)", m)
 
+        device = mapping.device
+
+        def run_op(name, args, call="EXEC_DEFAULT"):  # on the device's pins, if any (task 6)
+            pick = targets.selecting if name in targets.SELECTION_OPERATORS else targets.acting_on
+            with pick(device):
+                return run_operator(name, args, call)
+
+        def run_act(name, args):
+            with targets.acting_on(device):
+                return run_action(name, args)
+
         self.engine = Engine(
-            profile, mapping, send, run_operator, read_state,
-            lambda: int(time.monotonic() * 1000), run_action,
+            profile, mapping, send, run_op, read_state,
+            lambda: int(time.monotonic() * 1000), run_act,
         )
         self.engine.on_event = on_event
         if intro:
             self.engine.start_intro()
         self.device = profile.device
+        self.status = f"Connected: {profile.device}"
+        # The device keeps settings (colours, knob modes): task 17.
+        self.pad = self.pads = self.board = None
+        if profile.state == "smc_pad":
+            self.pad = smc_pad.SmcPad(midi_out.send_sysex, rules.preset if rules else 0)
+        if rules:
+            self.board = pad_objects.Board(device, rules, has_key)
+            self.pads = pads.Pads(rules, self.pad, self._pad_do, self.board.info)
 
     def _log(self, kind, m, extra=""):
         if self.debug is None:
@@ -815,7 +1270,8 @@ class Session:
     def set_debug(self, on):
         if on and self.debug is None:
             self.debug = open(DEBUG_LOG, "a", encoding="utf-8")
-            self.debug.write(f"--- debug on, pid {os.getpid()}, {time.strftime('%Y-%m-%d %H:%M:%S')}\n")
+            self.debug.write(f"--- debug on, pid {os.getpid()}, {time.strftime('%Y-%m-%d %H:%M:%S')}, "
+                             f"{self.device} on in {self.port_names[0]!r} / out {self.port_names[1]!r}\n")
             self._debug_state = None
         elif not on and self.debug is not None:
             self.debug.write("--- debug off\n")
@@ -834,6 +1290,14 @@ class Session:
             self.debug.flush()
 
     def tick(self):
+        global _current
+        _current = self
+        try:
+            self._tick()
+        finally:
+            _current = None
+
+    def _tick(self):
         self.engine.set_active(self.owner())
         for _ in range(MAX_MESSAGES_PER_TICK):
             try:
@@ -841,17 +1305,64 @@ class Session:
             except queue.Empty:
                 break
             self._log("IN", msg)
+            trace.write(f"IN {self.key} {msg[0]:02X} {msg[1]:02X} {msg[2]:02X}")
+            if self.pads is not None and self.engine.active:
+                self.pads.message(*msg, int(time.monotonic() * 1000))
             self.engine.handle(*msg)
         if self.engine.active:
             try:
                 adjust.flush()  # at most one undo + redo per tick
             except Exception as e:
                 self.engine.last_error = f"adjust: {e}"
+            try:
+                add_config.flush()  # the added object's settings: one redo per tick
+            except Exception as e:
+                self.engine.last_error = f"add settings: {e}"
         self._log_state()
         self.engine.update()
+        if self.pad is not None:
+            self._pad_tick()
+            if self.pads is not None and self.engine.active and bpy.context.scene is not None:
+                self.board.refresh()
+                self.pads.tick(int(time.monotonic() * 1000))
+            self.status = f"Connected: {self.device}" + ("" if self.pad.ready else f" ({self.pad.status})")
+
+    def _pad_do(self, action, slots):
+        self.board.do(action, slots)
+        self.engine.last_error = self.board.error
+        self.board.refresh()
+
+    def _pad_tick(self):
+        """The device's settings; on standby it only listens (another Blender owns it)."""
+        end = time.monotonic() + PAD_TICK_S
+        while True:
+            try:
+                while True:
+                    self.pad.receive(self.sysex_queue.get_nowait())
+            except queue.Empty:
+                pass
+            if not self.engine.active:
+                return
+            self.pad.tick(int(time.monotonic() * 1000))
+            if not self.pad.busy or time.monotonic() >= end:
+                return
+            time.sleep(0.0002)
+
+    def _pad_restore(self):
+        """Give the device back what it had; gives up after PAD_RESTORE_S."""
+        self.pad.begin_restore()
+        end = time.monotonic() + PAD_RESTORE_S
+        while not self.pad.restored and not self.pad.gone and time.monotonic() < end:
+            self._pad_tick()
+            time.sleep(0.001)
 
     def close(self):
         self.set_debug(False)
+        try:
+            if self.pad is not None and self.engine.active:
+                self._pad_restore()
+        except Exception as e:
+            print(f"control_surface: restoring the device: {e}")
         try:
             self.engine.shutdown()
         finally:
@@ -859,53 +1370,183 @@ class Session:
             self.midi_out.close()
 
 
-_session = None
-_status = "Disconnected"
+# --- Labels for the overlay and the device windows (multi-device tasks 10, 13) ----
+
+ACTION_LABELS = {
+    "tool_toggle": lambda a: a.get("mode", "").capitalize(), "move_start": lambda a: f"Move {a.get('axis', '').lower()}",
+    "grab_start": lambda a: f"{a.get('mode', '').capitalize()} {a.get('axis', '').lower()}",
+    "grab_axis": lambda a: f"Axis {a.get('axis', '').lower()}", "grab_push": lambda a: "Push",
+    "grab_save": "Record", "tool_out": "Leave", "grab_confirm": "Confirm", "sync_cycle": "View move",
+    "cage_step": "Cage point", "rotate_snap_on": "90° mode", "rotate_snap_off": "90° off",
+    "rotate_tip": "Tip 90°", "delete_arm": "Delete (2×)", "delete_confirm": "Delete!", "delete_selected": "Delete",
+    "extrude_start": "Extrude", "adjust_start": lambda a: a.get("op", "").split(".")[-1].replace("_", " ").capitalize(),
+    "adjust_change": "Adjust", "adjust_end": "Done", "loopcut_start": "Loop Cut",
+    "select_mode_cycle": "Select mode", "add_menu_toggle": "Add menu", "add_menu_step": "Browse",
+    "add_menu_back": "Back", "add_menu_cancel": "Close menu", "add_menu_close": "Close menu",
+    "add_out_down": "Back / close", "add_out_up": "Back / close",
+    "props_toggle": "Properties", "props_step": "Browse / value", "props_cancel": "Back",
+    "props_close": "Close menu", "props_out_down": "Back / close", "props_out_up": "Back / close",
+    "cursor_grab_start": lambda a: f"Cursor {a.get('axis', '').lower()}", "cursor_save": "Record cursor",
+    "cursor_out": "Leave cursor", "cursor_cup": "Cursor to active", "cursor_pick_step": "Vertex",
+    "cursor_to_mouse": "Cursor to mouse", "snap_cycle": "Snap", "grid_set": "Grid",
+    "select_by_knob": "Select object", "camera_move": "Camera", "view_move": "Pan view",
+    "view_projection": lambda a: a.get("type", "").capitalize(), "orbit_selection_toggle": "Orbit selection",
+    "shading_step": "Shading", "interpolation_step": "Interpolation", "easing_cycle": "Easing",
+    "undo": "Undo", "redo": "Redo", "shading_cycle": "Shading", "frame_step": "Frame",
+    "second_step": "1 second", "marker_add": "Add marker", "marker_step": "Marker",
+    "interpolation_cycle": "Interpolation", "keyframe_step": lambda a: "Next key" if a.get("next") else "Previous key",
+}
+ACTION_LABELS.update(cutting.LABELS)
 
 
-def _timer():
-    global _status
-    if _session is None:
-        return None
+def binding_label(b):
+    """A binding's text when it has no `label`: the action's, or the operator's own name."""
+    args = b.get("args", {})
+    if "action" in b:
+        lab = ACTION_LABELS.get(b["action"])
+        if callable(lab):
+            return lab(args) or b["action"]
+        return lab or b["action"].replace("_", " ").capitalize()
+    name = b["operator"]
+    if name == "object.mode_set":
+        return f"{args.get('mode', '').replace('_', ' ').capitalize()} Mode"
+    if name == "object.transform_apply":
+        return "Apply " + "/".join(k.capitalize() for k in ("location", "rotation", "scale") if args.get(k))
     try:
-        _session.tick()
-    except Exception as e:  # keep Blender alive; show it in the panel
-        _status = f"Error: {e}"
+        module, op = name.split(".", 1)
+        text = getattr(getattr(bpy.ops, module), op).get_rna_type().name
+    except Exception:
+        text = name.split(".")[-1].replace("_", " ").capitalize()
+    for key in ("mode", "type", "delta"):
+        if key in args and not isinstance(args[key], bool):
+            text += f" {args[key]}".replace("_", " ").title() if isinstance(args[key], str) else f" {args[key]:+g}"
+    return text
+
+
+# Several control surfaces at once (multi-device task 2): one Session per
+# connected mapping, keyed by the mapping's file name; one timer ticks them all.
+MAPPINGS = (HERE / "mappings" / "blender_modes.json", HERE / "mappings" / "arduino_micro.json",
+            HERE / "mappings" / "m_vave_smc_pad.json", HERE / "mappings" / "m_vave_smc_mixer.json")
+_sessions = {}   # mapping file stem -> Session
+_status = {}     # mapping file stem -> status text of a mapping not connected (last error)
+_current = None  # the Session whose tick is running (actions read its scales)
+
+
+def sessions():
+    return list(_sessions.values())
+
+
+def session_for(device):
+    """The connected session of a device (mapping `device`, e.g. dj_tech_4mix), or None."""
+    return next((s for s in _sessions.values() if s.engine.mapping.device == device), None)
+
+
+@trace.traced("glue._timer")
+@oswindow.not_nested
+def _timer():
+    if not _sessions:
+        return None
+    for s in list(_sessions.values()):
+        try:
+            s.tick()
+        except Exception as e:  # keep Blender and the other devices alive; show it in the panel
+            s.status = f"Error: {e}"
+    try:
+        cutting.follow()  # the shot loop stays on the shot the frame is in
+    except Exception as e:
+        print(f"control_surface: shot loop: {e}")
+    try:
+        surface_windows.refresh()  # the overlay / windows content, built here, not while drawing
+    except Exception as e:
+        print(f"control_surface: overlay: {e}")
     return TICK_S
 
 
-def connect(**kwargs):
-    global _session, _status
-    disconnect()
-    _knob_anchor.clear()
-    _session = Session(**kwargs)
-    _status = f"Connected: {_session.device}"
+def connect(mapping_path=DEFAULT_MAPPING, **kwargs):
+    """Connect one mapping's device; the other connected devices go on."""
+    key = Path(mapping_path).stem
+    disconnect(key)
+    if key == DEFAULT_MAPPING.stem or Mapping.load(mapping_path).device == "dj_tech_4mix":
+        _knob_anchor.clear()
+    s = Session(mapping_path=mapping_path, **kwargs)
+    _sessions[s.key] = s
+    _status.pop(s.key, None)
+    try:
+        _fault_on()
+        trace.start(f"connect {s.key} on {s.port_names}, devices {sorted(_sessions)}")
+    except Exception as e:  # diagnostics only: never block a connect
+        print(f"control_surface: faulthandler / trace: {e}")
     if not bpy.app.timers.is_registered(_timer):
         bpy.app.timers.register(_timer, first_interval=0.0, persistent=True)
-    return _session
+    return s
 
 
-def disconnect():
-    global _session, _status
-    if bpy.app.timers.is_registered(_timer):
+def disconnect(key=None):
+    """Disconnect one session (by mapping file stem), or all of them."""
+    keys = list(_sessions) if key is None else [key]
+    for k in keys:
+        s = _sessions.pop(k, None)
+        if s is not None:
+            try:
+                s.close()
+            finally:
+                _status[k] = "Disconnected"
+            try:
+                if surface_windows.is_open(k):
+                    surface_windows.close(k)  # its window shows nothing any more (task 13)
+            except Exception as e:
+                print(f"control_surface: closing the {k} window: {e}")
+    if not _sessions and bpy.app.timers.is_registered(_timer):
         bpy.app.timers.unregister(_timer)
-    if _session is not None:
-        s, _session = _session, None
-        s.close()
-    _status = "Disconnected"
+    if not _sessions:
+        try:
+            trace.stop()
+            _fault_off()
+        except Exception as e:
+            print(f"control_surface: faulthandler: {e}")
+
+
+def connect_all():
+    """Connect every bundled mapping whose device is plugged in; returns the errors."""
+    errors = []
+    for path in MAPPINGS:
+        if path.stem in _sessions:
+            continue
+        try:
+            connect(mapping_path=path)
+        except Exception as e:
+            _status[path.stem] = f"Error: {e}"
+            errors.append(f"{path.stem}: {e}")
+    return errors
+
+
+def _mapping_device(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)["device"]
+    except (OSError, ValueError, KeyError):
+        return path.stem
 
 
 class CONTROLSURFACE_OT_connect(bpy.types.Operator):
     bl_idname = "control_surface.connect"
     bl_label = "Connect"
-    bl_description = "Open the controller's MIDI ports and start the mapping"
+    bl_description = "Open the controller's MIDI ports and start its mapping (empty: every plugged-in controller)"
+
+    mapping: bpy.props.StringProperty(default="")  # a mapping file stem; empty = all
 
     def execute(self, context):
-        global _status
+        if not self.mapping:
+            errors = connect_all()
+            if not _sessions:
+                self.report({"ERROR"}, "; ".join(errors) or "no controller")
+                return {"CANCELLED"}
+            return {"FINISHED"}
+        path = next((p for p in MAPPINGS if p.stem == self.mapping), None)
         try:
-            connect()
+            connect(mapping_path=path or DEFAULT_MAPPING)
         except Exception as e:
-            _status = f"Error: {e}"
+            _status[self.mapping] = f"Error: {e}"
             self.report({"ERROR"}, str(e))
             return {"CANCELLED"}
         return {"FINISHED"}
@@ -914,10 +1555,12 @@ class CONTROLSURFACE_OT_connect(bpy.types.Operator):
 class CONTROLSURFACE_OT_disconnect(bpy.types.Operator):
     bl_idname = "control_surface.disconnect"
     bl_label = "Disconnect"
-    bl_description = "Turn the LEDs off and release the MIDI ports"
+    bl_description = "Turn the LEDs off and release the MIDI ports (empty: every controller)"
+
+    mapping: bpy.props.StringProperty(default="")
 
     def execute(self, context):
-        disconnect()
+        disconnect(self.mapping or None)
         return {"FINISHED"}
 
 
@@ -926,9 +1569,57 @@ class CONTROLSURFACE_OT_debug(bpy.types.Operator):
     bl_label = "Debug log"
     bl_description = "Log every MIDI message in and out, and the tool states, to %TEMP%/control_surface_midi.log"
 
+    mapping: bpy.props.StringProperty(default="")
+
     def execute(self, context):
-        if _session is not None:
-            _session.set_debug(_session.debug is None)
+        s = _sessions.get(self.mapping)
+        if s is not None:
+            s.set_debug(s.debug is None)
+        return {"FINISHED"}
+
+
+class CONTROLSURFACE_OT_pin(bpy.types.Operator):
+    """Pin the selected objects to this controller: it acts on them, not on the selection (task 6)"""
+    bl_idname = "control_surface.pin"
+    bl_label = "Pin selection"
+
+    device: bpy.props.StringProperty()
+    clear: bpy.props.BoolProperty(default=False)
+
+    def execute(self, context):
+        if self.clear:
+            targets.clear(self.device)
+        elif not targets.pin_selection(self.device):
+            self.report({"WARNING"}, "nothing selected to pin")
+            return {"CANCELLED"}
+        return {"FINISHED"}
+
+
+class CONTROLSURFACE_OT_device_window(bpy.types.Operator):
+    """Open or close this controller's floating window: every control and what it does now (task 13)"""
+    bl_idname = "control_surface.device_window"
+    bl_label = "Window"
+
+    mapping: bpy.props.StringProperty()
+
+    def execute(self, context):
+        try:
+            surface_windows.toggle(self.mapping)
+        except Exception as e:
+            self.report({"ERROR"}, str(e))
+            return {"CANCELLED"}
+        return {"FINISHED"}
+
+
+class CONTROLSURFACE_OT_overlay(bpy.types.Operator):
+    """Show or hide the controllers' status lines in the 3D View (task 10)"""
+    bl_idname = "control_surface.overlay"
+    bl_label = "Overlay"
+
+    def execute(self, context):
+        surface_windows.overlay_on = not surface_windows.overlay_on
+        surface_windows.refresh(force=True)
+        _redraw()
         return {"FINISHED"}
 
 
@@ -939,43 +1630,86 @@ class CONTROLSURFACE_PT_panel(bpy.types.Panel):
     bl_category = "DJ-Tech"
 
     def draw(self, context):
-        col = self.layout.column()
-        col.label(text=_status)
-        if _session is not None and not _session.engine.active:
-            col.label(text="Standby: another Blender has the controller (click here to take it)", icon="PAUSE")
-        if _session is None:
-            col.operator(CONTROLSURFACE_OT_connect.bl_idname, icon="PLUGIN")
-        else:
-            col.operator(CONTROLSURFACE_OT_disconnect.bl_idname, icon="CANCEL")
-            col.operator(CONTROLSURFACE_OT_debug.bl_idname,
-                         text="Debug log: ON (click to stop)" if _session.debug else "Debug log: off",
-                         icon="REC" if _session.debug else "TEXT")
-            layers = _session.engine.layers
+        layout = self.layout
+        row = layout.row(align=True)
+        row.operator(CONTROLSURFACE_OT_connect.bl_idname, text="Connect all", icon="PLUGIN").mapping = ""
+        row.operator(CONTROLSURFACE_OT_disconnect.bl_idname, text="Disconnect all", icon="CANCEL").mapping = ""
+        layout.operator(CONTROLSURFACE_OT_overlay.bl_idname, depress=surface_windows.overlay_on,
+                        text="Overlay in the 3D View: " + ("on" if surface_windows.overlay_on else "off"),
+                        icon="OVERLAY")
+        layout.operator(cut_monitor.CONTROLSURFACE_OT_cut_monitor.bl_idname, depress=cut_monitor.is_open(),
+                        text="Cut monitor: " + ("open" if cut_monitor.is_open() else "closed"), icon="CAMERA_DATA")
+        keys = [p.stem for p in MAPPINGS] + [k for k in _sessions if k not in {p.stem for p in MAPPINGS}]
+        for key in keys:
+            s = _sessions.get(key)
+            box = layout.box()
+            col = box.column()
+            head = col.row(align=True)
+            name = s.device if s else _mapping_device(next((p for p in MAPPINGS if p.stem == key), Path(key)))
+            head.label(text=name, icon="LINKED" if s else "UNLINKED")
+            if s is None:
+                head.operator(CONTROLSURFACE_OT_connect.bl_idname, text="Connect", icon="PLUGIN").mapping = key
+                col.label(text=_status.get(key, "Disconnected"))
+                continue
+            head.operator(CONTROLSURFACE_OT_device_window.bl_idname, text="", icon="WINDOW",
+                          depress=surface_windows.is_open(key)).mapping = key
+            head.operator(CONTROLSURFACE_OT_disconnect.bl_idname, text="", icon="CANCEL").mapping = key
+            col.label(text=s.status)
+            if not s.engine.active:
+                col.label(text="Standby: another Blender has it (click its window to take it)", icon="PAUSE")
+            op = col.operator(CONTROLSURFACE_OT_debug.bl_idname,
+                              text="Debug log: ON (click to stop)" if s.debug else "Debug log: off",
+                              icon="REC" if s.debug else "TEXT")
+            op.mapping = key
+            layers = s.engine.layers
             if layers:
                 col.label(text="  ".join(f"{k}: {v}" for k, v in layers.items()))
-            col.label(text=(f"sync: {grab.sync_mode()}  scale: {grab.tool_mode('SCALE')}  "
-                            f"rotate: {grab.tool_mode('ROTATE')}  cage: {grab.cage_on()}  "
-                            f"grab: {_grab_axis()}  owner: {'yes' if _session.engine.active else 'no'}"))
-            for name, value in _session.engine.scales.items():
+            dev = s.engine.mapping.device
+            pins = targets.pinned(dev)
+            prow = col.row(align=True)
+            prow.label(text=("acts on: " + ", ".join(o.name for o in pins)) if pins else "acts on: the selection",
+                       icon="PINNED" if pins else "UNPINNED")
+            op = prow.operator(CONTROLSURFACE_OT_pin.bl_idname, text="", icon="PINNED")
+            op.device, op.clear = dev, False
+            if pins or targets.missing(dev):
+                op = prow.operator(CONTROLSURFACE_OT_pin.bl_idname, text="", icon="X")
+                op.device, op.clear = dev, True
+            if targets.missing(dev):
+                col.label(text=f"{targets.missing(dev)} pinned object(s) deleted: skipped", icon="ERROR")
+            if s.engine.mapping.device == "dj_tech_4mix":
+                col.label(text=(f"sync: {grab.sync_mode()}  scale: {grab.tool_mode('SCALE')}  "
+                                f"rotate: {grab.tool_mode('ROTATE')}  cage: {grab.cage_on()}  "
+                                f"grab: {_grab_axis()}"))
+                col.label(text=f"grid (S2 VOL): {grid_sizes.label(grid_size())}")
+            for name, value in s.engine.scales.items():
                 col.label(text=f"{name}: {value * 100:.1f} cm")
-            col.label(text=f"grid (S2 VOL): {grid_sizes.label(grid_size())}")
-            if _session.engine.last_error:
-                col.label(text=_session.engine.last_error, icon="ERROR")
+            if s.engine.last_error:
+                col.label(text=s.engine.last_error, icon="ERROR")
 
 
-CLASSES = grab.CLASSES + menu_window.CLASSES + (CONTROLSURFACE_OT_cursor_to_mouse, CONTROLSURFACE_OT_debug, CONTROLSURFACE_OT_connect, CONTROLSURFACE_OT_disconnect, CONTROLSURFACE_PT_panel)
+CLASSES = grab.CLASSES + menu_window.CLASSES + cut_monitor.CLASSES + (CONTROLSURFACE_OT_cursor_to_mouse, CONTROLSURFACE_OT_debug, CONTROLSURFACE_OT_connect, CONTROLSURFACE_OT_disconnect, CONTROLSURFACE_OT_pin, CONTROLSURFACE_OT_device_window, CONTROLSURFACE_OT_overlay, CONTROLSURFACE_PT_panel)
 
 
 def register():
+    targets.register()
+    pad_objects.register()
     for c in CLASSES:
         bpy.utils.register_class(c)
+    surface_windows.register()
+    cut_monitor.register()
 
 
 def unregister():
+    cut_monitor.unregister()
+    surface_windows.unregister()
     disconnect()
     grab.end_tools()
     add_menu.close()
+    add_config.end()
     props_menu.close()
+    add_config.unregister()
     menu_window.close()  # release the ports, or they stay locked until Blender quits
     for c in reversed(CLASSES):
         bpy.utils.unregister_class(c)
+    pad_objects.unregister()
+    targets.unregister()

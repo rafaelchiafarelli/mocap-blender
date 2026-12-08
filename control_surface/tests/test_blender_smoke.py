@@ -32,3 +32,14 @@ def test_addon_in_blender():
         capture_output=True, text=True, timeout=300,
     )
     assert r.returncode == 0 and "SMOKE OK" in r.stdout, r.stdout[-3000:] + r.stderr[-3000:]
+
+
+@pytest.mark.skipif(not Path(BLENDER).exists(), reason="pinned Blender not found")
+def test_cutting_desk_in_blender():
+    """The cutting desk's commands on a real scene (epic direction)."""
+    r = subprocess.run(
+        [BLENDER, "-b", "--factory-startup", "--python-exit-code", "1",
+         "--python", _win(HERE / "blender_smoke_direction.py"), "--", _win(ROOT)],
+        capture_output=True, text=True, timeout=300,
+    )
+    assert r.returncode == 0 and "DIRECTION SMOKE OK" in r.stdout, r.stdout[-3000:] + r.stderr[-3000:]

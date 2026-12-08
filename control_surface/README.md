@@ -3,7 +3,7 @@
 The DJ-Tech 4-Mix as an extension of Blender's interface: its controls run
 Blender commands, its LEDs show Blender's state. The add-on code is described
 file by file in [`CLAUDE.md`](CLAUDE.md); this page is the quick start for the
-next change. State on 2026-11-22: version 0.1.51, installed in the portable
+next change. State on 2026-12-06: version 0.1.79 in the code, branch `direction` (epic direction: deck D of the 4-Mix is the cutting desk — shots as camera markers, cut, start / end, loop, crossfader cut — plus the cut monitor window, the SMC-PAD and SMC-Mixer windows and the status lines; windowed checks pass, not yet tested on the devices; 0.1.79 = fix 0000fd, the BLI_timer_execute crash); before, 0.1.70 (the SMC-PAD: state and pads; 0.1.70 = 0.1.69 + fix 0000fc, ports chosen by USB device); before, 0.1.66 (the Arduino Micro's mapping of 2026-11-29; installed in the opensew Blender on G:), before: 0.1.61 installed in the portable
 Blender on G:.
 
 ## Use it
@@ -11,8 +11,9 @@ Blender on G:.
 1. Plug in the 4-Mix. Close any other program that uses it (VirtualDJ, a test
    script): a Windows MIDI port opens in one program at a time.
 2. Open Blender with `G:\mocap-studio-downloads\review\2026-11-20\abrir_blender_5.2.2.bat`.
-3. In the 3D View press N, open the **DJ-Tech** tab and click **Connect**.
-   The LEDs play the intro, about 1.3 s.
+3. In the 3D View press N, open the **DJ-Tech** tab and click **Connect all**
+   (or Connect in one controller's box; multi-device task 2). The 4-Mix's
+   LEDs play the intro, about 1.3 s.
 4. The panel shows:
    - the status;
    - `deck_left`/`deck_right` (`UNKNOWN` until a deck switch or any control
@@ -50,15 +51,17 @@ All of this comes from [`mappings/blender_modes.json`](mappings/blender_modes.js
 | Encoder, press | nothing (the camera view moved to CUE D) | — |
 | S1 VOL | sets `step`: 1 cm (bottom) to 10 cm (top); 1 cm until moved | — |
 | S2 VOL | the viewport grid (every 3D View's grid scale): 1 mm (bottom) to 10 m (top), 1-2-5 steps; "grid: 50 cm" shows for 1.5 s; untouched until moved. The grid of grid snapping, Shift+S "to grid" and Blender's own snapping | — |
-| SYNC (deck C) | cycles off → on → blinking → off; sets what the left platter does; on turns the other tools off | on / blinking |
+| SYNC (deck C), a move / scale / rotation running | records the position; the operation goes on from there (task 56) | on only once the mouse or the platter moved it away from the record; blinks 3 times when it records (task 57) |
+| OUT (deck C), a tool on (a move / scale / rotation running, or RE / IN lit) | leaves and abandons: back to the last recorded position (the start if SYNC was not pressed), the tool off (task 56) | blinks while the tool is on |
+| SYNC (deck C), nothing running | cycles off → on → blinking → off; sets what the left platter does; on turns the other tools off | on / blinking |
 | Left platter, deck C, SYNC on | view up/down by `step`; in camera view: camera up/down | — |
 | Left platter, deck C, SYNC blinking | view right/left by `step`; in camera view: camera right/left | — |
 | RE (deck C) | scale on: the other tools off, a free scale starts at once (button 1 lit); scale off (a running scale is confirmed) | on while scale is on (running or armed); blinking while the cage is on |
 | RE or IN, second press | turns the cage on (third press: tool off): a fixed point for the scale/rotation, drawn in the viewport with the selection's box | — |
-| 1–4 (deck C), 2nd press in a rotation | 90° mode: the object snaps to the nearest absolute 0/90/180/270° on that axis (Edit Mode and free axis: relative to the start), the mouse is ignored, each quarter platter turn = exactly ±90°; another number keeps the 90° mode on its axis, and the turn on the previous axis is undone (the new axis starts from 0°); 3rd press confirms | the number blinks in 90° mode |
+| 1–4 (deck C), 2nd press in a rotation | 90° mode: the object goes back to where the rotation started (or the last SYNC) and turns from there — IN, 2, 2 leaves it where it was — the mouse is ignored, each quarter platter turn = exactly ±90°; another number keeps the 90° mode on its axis and goes back to the recorded position (the new axis starts from 0°); 3rd press: the 90° mode off, the rotation goes on freely from where it is (task 56) | the number blinks in 90° mode |
 | SHIFT + left platter, deck C, cage on | steps through the box's 27 points (centre, faces, edges, corners); one platter turn (~390 pulses) = all 27 | — |
 | IN (deck C) | rotation, the same logic as RE | on while rotation is on (running or armed); blinking while the cage is on |
-| 1 / 2 / 3 / 4 (deck C) | move (or scale while RE is lit, rotate while IN is lit): free / X / Y / Z; a move turns the other tools off; the same button again confirms; another one changes the axis | on while that grab runs |
+| 1 / 2 / 3 / 4 (deck C) | move (or scale while RE is lit, rotate while IN is lit): free / X / Y / Z; a move turns the other tools off; the same button again does nothing (task 56: only SYNC records and OUT leaves); another one changes the axis | on while that grab runs |
 | Left platter, deck C, during a grab | move: pushes by `step` along the axis (free: view right); scale: ×(1 ± `step`); rotate: ±1–10° (`step` × 100) | — |
 | CUP (deck C) | Clear Location (Alt+G) | lit 2 s after it worked |
 | CUE (deck C) | Clear Rotation (Alt+R) | lit 2 s after it worked |
@@ -67,17 +70,36 @@ All of this comes from [`mappings/blender_modes.json`](mappings/blender_modes.js
 | SHIFT + CUE (deck C) | Apply Rotation | lit 2 s after it worked |
 | SHIFT + PLAY/PAUSE (deck C) | Apply Scale | lit 2 s after it worked |
 | OUT (any deck, no menu open) | 1st press arms the delete (one state for the four decks: arm on one, delete on another); 2nd press deletes the selected objects (Edit Mode: vertices/edges/faces by the select mode). It disarms after 5 s, on any other key of any deck, on a change of selection or mode, or with another deck tool. A running grab is confirmed first | blinks fast while armed; lit 2 s after it deleted |
-| IN (deck A) | opens the Add menu (Shift+A) in the 4-Mix window; on a submenu: enters it; on an item: adds it (at the 3D Cursor) and closes | on while the menu is open |
+| IN (deck A) | opens the Add menu (Shift+A) in the 4-Mix window; on a submenu: enters it; on an item: adds it (at the 3D Cursor, with an undo step) and opens its settings at once (task 52: the operator's fields — Vertices, Radius… — as a Properties level; IN edit/keep, platter, OUT/SYNC close; the object is rebuilt on each change) | on while the menu or the settings are open |
 | Left platter (deck A), menu open | moves through the items (~14 pulses per item) | — |
 | OUT (deck A), menu open | short: one level back (at the top, closes); held 0.5 s: closes | blinks while the menu is open |
 | SYNC (deck A), menu open | closes the menu from any level | on while the menu is open |
-| 1 (deck A) | the 3D cursor to the mouse (like Shift + right click: on the surface under it) | lit 1 s after it worked |
-| 2 / 3 / 4 (deck A) | the left platter moves the 3D cursor along X / Y / Z by `step`; the same button again: off | on while that axis is chosen |
+| 1 / 2 / 3 / 4 (deck A) | moves the 3D cursor like deck C moves an object (task 56): free (the mouse in the view plane) / X / Y / Z, the mouse and the left platter (`step`); during it another number changes the axis, the same one does nothing; CUP / CUE / PLAY or IN (the Add menu) end it where it is; nothing while the Add menu or the settings are open | on while that axis runs |
+| SYNC (deck A), the 3D cursor moving (1–4, or the vertex pick) | records its position; the movement goes on (task 56) | on only once it is away from the record; blinks 3 times when it records (task 57) |
+| OUT (deck A), the 3D cursor moving | leaves: the cursor back at the last recorded position (the start if SYNC was not pressed) | blinks while it moves |
 | SYNC / CUP / CUE / PLAY (deck A) | Blender's Snap menu (Shift+S), the 3D cursor: to Selected / to Active / to Grid / to World Origin (SYNC closes the Add menu first while it is open) | lit 1 s after it worked |
-| CUP (deck A) again while its LED is lit (3 s) | vertex pick: the left platter moves the 3D cursor from vertex to neighbouring vertex of the active mesh (~14 pulses each); CUP again ends, the cursor stays | blinks while picking |
+| CUP (deck A) again while its LED is lit (3 s) | vertex pick: the left platter moves the 3D cursor from vertex to neighbouring vertex of the active mesh (~14 pulses each); SYNC records the vertex, OUT puts the cursor back at the recorded one and ends (task 56: CUP no longer ends it) | blinks while picking |
 | SHIFT + SYNC / CUP / CUE / PLAY (deck A) | the selection: to Cursor / to Active / to Grid / to Cursor (Keep Offset) | lit 1 s after it worked |
 | Right platter | nothing (free) | — |
 | Deck switch | plays an animation on that deck's LEDs, then the LEDs show the state again | — |
+
+## The Arduino Micro (global controls)
+
+From [`mappings/arduino_micro.json`](mappings/arduino_micro.json) and
+[`devices/arduino_micro.json`](devices/arduino_micro.json) (multi-device
+task 1, probed 2026-11-29). No LEDs. Turn the encoders slowly: the board's
+firmware loses pulses on fast spins (one step = 4 net messages).
+
+| Control | Turn | Push / press |
+|---|---|---|
+| ENC 1 | one second of frames (the scene's fps) forward / back, kept between the start and end frames (`second_step`) | nothing |
+| ENC 2 | to the next / previous marker; none that way → the end / start frame (`marker_step`) | interpolation of the keys Constant → Linear → Bézier → Constant (`interpolation_cycle`) |
+| ENC 3 | pauses the playback if it runs, then one frame forward / back (`frame_step`) | a marker on the current frame, F_<frame>; none if one is there (`marker_add`) |
+| BTN 1 | | Insert Keyframe of the selection (`anim.keyframe_insert`) |
+| BTN 2 | | previous keyframe; quietly nothing without one (`keyframe_step` next false) |
+| BTN 3 | | next keyframe; quietly nothing without one (`keyframe_step` next true) |
+| BTN 4 | | X-Ray on / off (`view3d.toggle_xray`) |
+| BTN 5 | | shading of the first 3D View: Wireframe → Solid → Material → Rendered → Wireframe (`shading_cycle`) |
 
 ## Where to change what
 
@@ -167,7 +189,7 @@ action as `value=`.
 
 **The grab (buttons 1–4)** is the add-on's own (`grab.py`), not Blender's G:
 the mouse moves/scales like G/S and the platter adds on top. Left click /
-Enter confirms, right click / Esc cancels. No snapping or typed values (use
+Enter = SYNC (records), right click / Esc = OUT (back to the record, ends). No snapping or typed values (use
 G/S on the keyboard for that). Object Mode, every selected object, scale
 around their median point.
 
@@ -182,7 +204,7 @@ cage lasts while its tool is on.
 
 | Control (Edit Mode) | Does | LED |
 |---|---|---|
-| CUP | Extrude, then the add-on's grab along the selection's normal (mouse + platter); CUP again / click confirms | on during the extrude grab |
+| CUP | Extrude, then the add-on's grab along the selection's normal (mouse + platter); CUP again confirms, click / SYNC records, OUT goes back (the extruded geometry stays) | on during the extrude grab |
 | CUE | Inset (1 cm); the platter adjusts the thickness; CUE again ends | on while adjusting |
 | PLAY/PAUSE | Bevel (1 cm, 1 segment); platter = width, SHIFT + platter = segments; PLAY again ends | on while adjusting |
 | SHIFT + CUP | Loop Cut across the ring of the active (or first selected) edge; platter = number of cuts; SHIFT + CUP again ends | blinks while adjusting |
@@ -201,7 +223,8 @@ mode. CUP/CUE/PLAY and their SHIFT versions are the Edit Mode tools above; the
 clear/apply commands stay in Object Mode.
 
 **One tool at a time per deck:** SYNC, move (1–4), scale (RE) and rotate
-(IN). Turning one on turns the others off and confirms a running grab.
+(IN). Turning one on turns the others off and confirms a running grab where
+it is (the deck A cursor grab too); OUT abandons it instead.
 
 **Scale and rotate stay on** (RE/IN lit) after their grab ends (RE blinking), until RE is pressed or
 the selection changes (another object, or none): then RE goes off.
@@ -360,8 +383,9 @@ stand-in gaps (task 39).
 - **Not seen on the hardware yet:** the encoder LED (note 1F).
 - **Open question:** does the 4-Mix pause its input for a few seconds after a
   manufacturer SysEx? A button-press test with `probe_sysex.py` would tell.
-- **To define:** the right platter outside the Properties menu, deck D, and
-  most of decks A and B.
+- **To define:** the right platter outside the Properties menu on deck B,
+  deck D's SYNC and CUP (deck D is the cutting desk since 0.1.72, epic
+  direction), and most of decks A and B.
 - **Mapping file:** it lives inside the add-on, so changing it means rebuild
   and reinstall. An external file plus a Reload button is the next
   convenience.

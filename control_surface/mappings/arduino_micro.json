@@ -1,0 +1,142 @@
+{
+ "device": "arduino_micro",
+ "bindings": [
+  {
+   "control": "ENC 1",
+   "event": "cw",
+   "action": "second_step",
+   "args": {
+    "delta": 1
+   },
+   "label": "1 second"
+  },
+  {
+   "control": "ENC 1",
+   "event": "ccw",
+   "action": "second_step",
+   "args": {
+    "delta": -1
+   },
+   "label": "1 second"
+  },
+  {
+   "control": "ENC 2",
+   "event": "cw",
+   "action": "marker_step",
+   "args": {
+    "delta": 1
+   },
+   "label": "Marker"
+  },
+  {
+   "control": "ENC 2",
+   "event": "ccw",
+   "action": "marker_step",
+   "args": {
+    "delta": -1
+   },
+   "label": "Marker"
+  },
+  {
+   "control": "ENC 2 push",
+   "event": "press",
+   "action": "interpolation_cycle",
+   "label": "Interpolation"
+  },
+  {
+   "control": "ENC 3",
+   "event": "cw",
+   "action": "frame_step",
+   "args": {
+    "delta": 1
+   },
+   "label": "Frame"
+  },
+  {
+   "control": "ENC 3",
+   "event": "ccw",
+   "action": "frame_step",
+   "args": {
+    "delta": -1
+   },
+   "label": "Frame"
+  },
+  {
+   "control": "ENC 3 push",
+   "event": "press",
+   "action": "marker_add",
+   "label": "Add marker"
+  },
+  {
+   "control": "BTN 1",
+   "event": "press",
+   "operator": "anim.keyframe_insert",
+   "label": "Keyframe"
+  },
+  {
+   "control": "BTN 2",
+   "event": "press",
+   "action": "keyframe_step",
+   "args": {
+    "next": false
+   },
+   "label": "Previous key"
+  },
+  {
+   "control": "BTN 3",
+   "event": "press",
+   "action": "keyframe_step",
+   "args": {
+    "next": true
+   },
+   "label": "Next key"
+  },
+  {
+   "control": "BTN 4",
+   "event": "press",
+   "operator": "view3d.toggle_xray",
+   "label": "X-Ray"
+  },
+  {
+   "control": "BTN 5",
+   "event": "press",
+   "action": "shading_cycle",
+   "label": "Shading"
+  }
+ ],
+ "show": {
+  "ENC 1": "frame",
+  "ENC 2": "marker",
+  "ENC 2 push": "key_interpolation",
+  "ENC 3": "playing",
+  "BTN 4": "xray",
+  "BTN 5": "shading"
+ },
+ "status": [
+  [
+   "frame",
+   "frame"
+  ],
+  [
+   "marker",
+   "marker"
+  ],
+  [
+   "playing",
+   "playing"
+  ],
+  [
+   "shading",
+   "shading"
+  ],
+  [
+   "x-ray",
+   "xray"
+  ],
+  [
+   "interpolation",
+   "key_interpolation"
+  ]
+ ],
+ "indicators": []
+}

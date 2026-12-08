@@ -5,8 +5,12 @@ Windows can. Every function is a no-op (None / False / empty) off Windows, so
 the module imports and tests anywhere.
 """
 
+import contextlib
 import ctypes
+import functools
 import os
+
+from . import trace
 
 try:
     from ctypes import wintypes
@@ -32,8 +36,46 @@ except (AttributeError, OSError):  # not Windows
 
 SWP_NOACTIVATE = 0x0010
 HWND_TOPMOST = -1
+HWND_NOTOPMOST = -2
 WS_EX_TOPMOST = 0x0008
 GWL_EXSTYLE = -20
+
+# --- timers entered again inside a Windows call (fix 0000fd) --------------------------
+# SetWindowPos / SetForegroundWindow on Blender's own window can make Windows deliver
+# messages inside the call, and Blender then runs its timers again (BLI_timer_execute
+# inside BLI_timer_execute). A timer callback that runs nested and returns None is freed
+# by the inner loop while the outer loop still holds it: access violation in
+# BLI_timer_execute (Rafael, 0.1.65 and 0.1.78). So every add-on timer is wrapped by
+# `not_nested`: while a Windows call is in progress it does nothing and asks to run again.
+NESTED_RETRY_S = 0.05
+_in_os_call = 0
+
+
+@contextlib.contextmanager
+def _os_call():
+    global _in_os_call
+    _in_os_call += 1
+    try:
+        yield
+    finally:
+        _in_os_call -= 1
+
+
+def in_os_call():
+    return _in_os_call > 0
+
+
+def not_nested(fn):
+    """For a `bpy.app.timers` callback: entered inside a Windows call, skip and come back in
+    NESTED_RETRY_S (never None, which would free the timer under Blender's outer loop)."""
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        if _in_os_call:
+            trace.write(f"skip nested {getattr(fn, '__qualname__', fn)}")
+            return NESTED_RETRY_S
+        return fn(*args, **kwargs)
+    return wrapper
+
 
 
 def process_windows():
@@ -111,15 +153,19 @@ def frame(hwnd):
     return w - (c.right - c.left), h - (c.bottom - c.top)
 
 
-def place(hwnd, x, y, client_w, client_h):
-    """Move the window to (x, y) with a client area of client_w × client_h, always on
-    top of other programs' windows (so it shows even when Blender is behind
-    another program, which keeps the keyboard), without focusing it."""
+@trace.traced("oswindow.place")
+def place(hwnd, x, y, client_w, client_h, on_top=True):
+    """Move the window to (x, y) with a client area of client_w × client_h, without
+    focusing it; on_top: always on top of other programs' windows (so it shows even
+    when Blender is behind another program, which keeps the keyboard), else a normal
+    window (the cut monitor, epic direction task 4)."""
     if _user32 is None or not hwnd:
         return False
     dw, dh = frame(hwnd)
-    return bool(_user32.SetWindowPos(hwnd, wintypes.HWND(HWND_TOPMOST), int(x), int(y),
-                                     int(client_w + dw), int(client_h + dh), SWP_NOACTIVATE))
+    after = HWND_TOPMOST if on_top else HWND_NOTOPMOST
+    with _os_call():
+        return bool(_user32.SetWindowPos(hwnd, wintypes.HWND(after), int(x), int(y),
+                                         int(client_w + dw), int(client_h + dh), SWP_NOACTIVATE))
 
 
 def topmost(hwnd):
@@ -129,11 +175,13 @@ def topmost(hwnd):
     return bool(_user32.GetWindowLongW(hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST)
 
 
+@trace.traced("oswindow.focus")
 def focus(hwnd):
     """Give the keyboard back to a window of this process (allowed: it owns the foreground)."""
     if _user32 is None or not hwnd:
         return False
-    return bool(_user32.SetForegroundWindow(hwnd))
+    with _os_call():
+        return bool(_user32.SetForegroundWindow(hwnd))
 
 
 def outside_click(was_down, down, cursor, rect):

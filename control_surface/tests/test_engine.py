@@ -12,8 +12,8 @@ MODES = ROOT / "mappings" / "blender_modes.json"
 # Test mapping: the bundled bindings plus mode LEDs on CUE A-D (A-D have no LED).
 CUE_LEDS = Path(__file__).resolve().parent / "data" / "modes_cue_leds.json"
 A_LED, B_LED = (0x90, 0x27), (0x90, 0x28)  # CUE A, CUE B
-BUNDLED_ACTIONS = {"add_menu_close", "add_out_down", "add_out_up", "props_close", "props_out_down", "props_out_up", "delete_arm", "delete_confirm", "props_toggle", "props_step", "props_cancel", "extrude_start", "adjust_start", "adjust_change", "adjust_end", "loopcut_start", "select_mode_cycle", "rotate_snap_on", "rotate_tip", "add_menu_toggle", "add_menu_step", "add_menu_back", "add_menu_cancel", "delete_selected", "cage_step", "tool_toggle", "move_start", "sync_cycle", "grab_start", "grab_confirm", "grab_axis", "grab_push", "select_by_knob", "camera_move", "view_move", "view_projection", "orbit_selection_toggle", "cursor_to_mouse", "cursor_axis_toggle", "cursor_move", "snap_cycle", "cursor_cup", "cursor_pick_step", "grid_set"}
-BUNDLED_STATES = {"delete_armed", "props_menu", "props_editing", "adjusting", "adjust_active", "mesh_select_mode", "grab_snap", "add_menu", "cage", "rotate_mode", "sync_mode", "scale_mode", "grabbing", "grab_axis", "object_mode", "view_axis", "view_perspective", "orbit_selection", "cursor_axis", "snap_mode", "cursor_pick"}
+BUNDLED_ACTIONS = {"add_menu_close", "add_out_down", "add_out_up", "props_close", "props_out_down", "props_out_up", "delete_arm", "delete_confirm", "props_toggle", "props_step", "props_cancel", "extrude_start", "adjust_start", "adjust_change", "adjust_end", "loopcut_start", "select_mode_cycle", "rotate_snap_on", "rotate_tip", "add_menu_toggle", "add_menu_step", "add_menu_back", "add_menu_cancel", "delete_selected", "cage_step", "tool_toggle", "move_start", "sync_cycle", "grab_start", "grab_confirm", "grab_axis", "grab_push", "select_by_knob", "camera_move", "view_move", "view_projection", "orbit_selection_toggle", "snap_cycle", "cursor_cup", "cursor_pick_step", "grid_set", "cursor_grab_start", "cursor_save", "cursor_out", "rotate_snap_off", "grab_save", "tool_out", "frame_jog", "shot_jog", "shot_step", "shot_start_go", "play_toggle", "shot_start_here", "shot_end_here", "cut_here", "cut_delete_arm", "cut_delete_confirm", "shot_loop_toggle", "crossfade"}
+BUNDLED_STATES = {"delete_armed", "props_menu", "props_editing", "adjusting", "adjust_active", "mesh_select_mode", "grab_snap", "add_menu", "cage", "rotate_mode", "sync_mode", "scale_mode", "grabbing", "grab_axis", "object_mode", "view_axis", "view_perspective", "orbit_selection", "cursor_axis", "snap_mode", "cursor_pick", "add_config", "cursor_moving", "cursor_grabbing", "tool_on", "grab_changed", "cursor_changed", "grid", "playing", "shot_loop", "cut_armed", "preview_ready", "at_shot_start", "on_air", "preview_camera", "shot", "shot_range"}
 
 
 class FakeBlender:
@@ -25,7 +25,11 @@ class FakeBlender:
                      "add_menu": False, "grab_snap": False,
                      "adjusting": "NONE", "adjust_active": False, "mesh_select_mode": "NONE",
                      "props_menu": False, "props_editing": False, "delete_armed": False,
-                     "cursor_axis": "NONE", "snap_mode": "off", "cursor_pick": False}
+                     "cursor_axis": "NONE", "snap_mode": "off", "cursor_pick": False, "add_config": False,
+                     "cursor_moving": False, "cursor_grabbing": False, "tool_on": False,
+                     "grab_changed": False, "cursor_changed": False,
+                     "playing": False, "shot_loop": False, "cut_armed": False, "preview_ready": False,
+                     "at_shot_start": False}
         self.actions = []
         self.calls = []
         self.contexts = []
@@ -231,24 +235,23 @@ def test_bundled_number_buttons_start_grab_or_scale(axis, scale, mode):
     assert fb.actions == [expected]
 
 
-def test_bundled_while_grabbing_same_button_confirms_other_changes_axis_and_platter_pushes():
+def test_bundled_while_grabbing_another_button_changes_axis_same_does_nothing_and_platter_pushes():
     e, fb, sent = make_bundled()
     fb.view.update(grabbing=True, grab_axis="X")
     e.update()
     assert led_values(sent, (0x93, 0x07))[-1] == LED_ON  # button 2: X
     press(e, (0x93, NUM_C["Y"]))
-    press(e, (0x93, NUM_C["X"]))
+    press(e, (0x93, NUM_C["X"]))        # task 56: the same number no longer confirms
     e.handle(0xB3, 0x0F, 0x3F)
-    press(e, SYNC_C)
+    press(e, SYNC_C)                    # task 56: SYNC records and the grab goes on
     e.handle(0xB3, 0x0F, 0x41)
-    assert [a for a in fb.actions if a[0] != "sync_cycle"] == [
-        ("grab_axis", {"axis": "Y"}), ("grab_confirm", {}),
-        ("grab_push", {"amount": -0.01}), ("grab_push", {"amount": 0.01})]
+    assert fb.actions == [
+        ("grab_axis", {"axis": "Y"}), ("grab_axis", {"axis": "X"}),
+        ("grab_push", {"amount": -0.01}), ("grab_save", {}), ("grab_push", {"amount": 0.01})]
     fb.view.update(grabbing=False, grab_axis="NONE")
     fb.now = 20
     e.update()
     assert led_values(sent, (0x93, 0x07))[-1] == LED_OFF
-
 
 def test_toggle_needs_a_button_and_two_values():
     for t in ({"control": "S1 VOL", "values": [1, 2]}, {"control": "RE L/C", "values": [1]}):
@@ -750,7 +753,7 @@ def test_bundled_deck_a_add_menu_in_platter_out():
     assert LED_ON in out[-3:] and LED_OFF in out[-3:]
 
 
-def test_bundled_rotation_second_press_turns_on_90_mode_third_confirms():
+def test_bundled_rotation_second_press_turns_on_90_mode_third_turns_it_off():
     e, fb, sent = make_bundled()
     fb.view.update(rotate_mode="RUNNING", grabbing=True, grab_axis="X", cage=True)
     press(e, (0x93, NUM_C["X"]))            # 2nd press: 90° mode
@@ -762,17 +765,15 @@ def test_bundled_rotation_second_press_turns_on_90_mode_third_confirms():
         e.update()
     blink = led_values(sent, (0x93, NUM_C["X"]))
     assert LED_ON in blink[-3:] and LED_OFF in blink[-3:]
-    press(e, (0x93, NUM_C["X"]))            # 3rd press: confirm
+    press(e, (0x93, NUM_C["X"]))            # 3rd press: the 90° mode off (task 56)
     assert fb.actions == [("rotate_snap_on", {}), ("rotate_tip", {"pulses": 1}),
-                          ("cage_step", {"delta": 1}), ("grab_confirm", {})]
+                          ("cage_step", {"delta": 1}), ("rotate_snap_off", {})]
 
-
-def test_bundled_move_second_press_still_confirms():
+def test_bundled_move_second_press_does_not_confirm():
     e, fb, _ = make_bundled()
     fb.view.update(grabbing=True, grab_axis="Y")
     press(e, (0x93, NUM_C["Y"]))
-    assert fb.actions == [("grab_confirm", {})]
-
+    assert fb.actions == [("grab_axis", {"axis": "Y"})]   # the same axis: grab.request ignores it
 
 def test_bundled_deck_c_edit_mode_tools():
     e, fb, _ = make_bundled(mode="EDIT")
@@ -819,19 +820,21 @@ def test_bundled_deck_b_properties_menu():
                           ("props_out_down", {}), ("props_out_up", {}), ("props_close", {})]
 
 
-def test_bundled_deck_a_3d_cursor():
+def test_bundled_deck_a_3d_cursor_moves_like_an_object():
     e, fb, sent = make_bundled()
-    press(e, (0x91, 0x06))                  # 1 L/A: the 3D cursor to the mouse
-    press(e, (0x91, 0x08))                  # 3 L/A: platter along Y
+    press(e, (0x91, 0x06))                  # 1 L/A: the cursor follows the mouse
+    fb.view.update(cursor_grabbing=True, cursor_axis="FREE", cursor_moving=True)
+    e.update()
+    assert led_values(sent, (0x91, 0x06))[-1] == LED_ON   # 1 lit while the free grab runs
+    press(e, (0x91, 0x08))                  # 3 L/A during the grab: along Y
     fb.view["cursor_axis"] = "Y"
     e.handle(0xB1, 0x0F, 0x41)               # platter: + step
     e.handle(0xB1, 0x0F, 0x3F)               # platter: - step
-    assert fb.actions == [("cursor_to_mouse", {}), ("cursor_axis_toggle", {"axis": "Y"}),
-                          ("cursor_move", {"amount": 0.01}), ("cursor_move", {"amount": -0.01})]
+    assert fb.actions == [("cursor_grab_start", {"axis": "FREE"}), ("grab_axis", {"axis": "Y"}),
+                          ("grab_push", {"amount": 0.01}), ("grab_push", {"amount": -0.01})]
     e.update()
     assert led_values(sent, (0x91, 0x08))[-1] == LED_ON   # 3 lit while Y is chosen
     assert led_values(sent, (0x91, 0x07))[-1] == 0        # 2 off
-
 
 def test_bundled_deck_a_platter_runs_the_add_menu_first():
     e, fb, _ = make_bundled()
@@ -904,8 +907,8 @@ def test_bundled_right_vinyl_is_the_select_mode_in_edit_mode(right):
     assert led_values(sent, (right, 0x01))[-1] == LED_ON
 
 
-@pytest.mark.parametrize("ch", [0x91, 0x92, 0x93, 0x94])
-def test_bundled_out_deletes_on_every_deck_with_no_menu_open(ch):
+@pytest.mark.parametrize("ch", [0x91, 0x92, 0x93])
+def test_bundled_out_deletes_on_decks_a_to_c_with_no_menu_open(ch):
     e, fb, sent = make_bundled()
     press(e, (ch, 0x03))                    # OUT: arm
     assert fb.actions == [("delete_arm", {})]
@@ -920,13 +923,13 @@ def test_bundled_out_arms_on_one_deck_and_deletes_on_another():
     e, fb, _ = make_bundled()
     press(e, (0x91, 0x03))                  # OUT deck A
     fb.view["delete_armed"] = True
-    press(e, (0x94, 0x03))                  # OUT deck D
+    press(e, (0x93, 0x03))                  # OUT deck C
     assert fb.actions == [("delete_arm", {}), ("delete_confirm", {})]
 
 
 @pytest.mark.parametrize("menu", ["add_menu", "props_menu"])
-@pytest.mark.parametrize("ch", [0x93, 0x94])
-def test_bundled_out_on_c_and_d_does_nothing_while_a_menu_is_open(menu, ch):
+@pytest.mark.parametrize("ch", [0x93])
+def test_bundled_out_on_c_does_nothing_while_a_menu_is_open(menu, ch):
     e, fb, _ = make_bundled()
     fb.view[menu] = True
     press(e, (ch, 0x03))
@@ -977,4 +980,170 @@ def test_on_event_sees_every_event_of_the_owner_only():
     e.set_active(False)
     press(e, (0x91, 0x0B))
     assert seen == [("CUP L/A", "press"), ("CUP L/A", "release")]
+
+
+
+def test_bundled_deck_a_edits_the_added_objects_settings():
+    e, fb, sent = make_bundled()
+    fb.view.update(add_config=True, props_menu=True)
+    press(e, (0x91, 0x02))                  # IN deck A: edit the field
+    e.handle(0xB1, 0x0F, 0x41)              # platter: value
+    press(e, (0x91, 0x05))                  # SYNC: close
+    press(e, (0x91, 0x03))                  # OUT: back / close (short press)
+    assert fb.actions == [("props_toggle", {}), ("props_step", {"pulses": 0.01, "amount": 0.01}),
+                          ("props_close", {}), ("props_out_down", {}), ("props_out_up", {})]
+    e.update()
+    assert led_values(sent, (0x91, 0x02))[-1] == LED_ON   # IN lit while the settings are open
+    fb.view["add_config"] = False
+    fb.actions.clear()
+    press(e, (0x91, 0x02))
+    assert fb.actions == [("add_menu_toggle", {})]       # closed: IN opens the Add menu again
+
+
+def test_bundled_deck_a_cursor_buttons_do_nothing_while_adding():
+    e, fb, _ = make_bundled()
+    for state in ("add_menu", "add_config"):
+        fb.view.update(add_menu=False, add_config=False)
+        fb.view[state] = True
+        fb.actions.clear()
+        for note in (0x06, 0x07, 0x08, 0x09):          # 1, 2, 3, 4 on deck A
+            press(e, (0x91, note))
+        assert [a for a, _ in fb.actions if a.startswith("cursor_")] == [], state
+    fb.view.update(add_menu=False, add_config=False)
+    fb.actions.clear()
+    press(e, (0x91, 0x07))
+    assert fb.actions == [("cursor_grab_start", {"axis": "X"})]
+
+def test_bundled_sync_records_and_out_abandons_on_deck_c():
+    e, fb, sent = make_bundled()
+    fb.view.update(grabbing=True, grab_axis="X", rotate_mode="RUNNING", tool_on=True)
+    for t in range(0, 600, 20):
+        fb.now = t
+        e.update()
+    assert led_values(sent, (0x93, 0x05))[-1] == LED_OFF    # task 57: nothing changed yet, SYNC dark
+    fb.view["grab_changed"] = True
+    fb.now = 620
+    e.update()
+    assert led_values(sent, (0x93, 0x05))[-1] == LED_ON     # moved: SYNC lit, it can record
+    out = led_values(sent, (0x93, 0x03))
+    assert LED_ON in out[-3:] and LED_OFF in out[-3:]       # OUT blinks while the tool is on
+    press(e, (0x93, 0x05))
+    press(e, (0x93, 0x03))
+    assert fb.actions == [("grab_save", {}), ("tool_out", {})]
+    fb.view.update(grabbing=False, grab_axis="NONE", rotate_mode="ARMED")
+    fb.actions.clear()
+    press(e, (0x93, 0x05))
+    assert fb.actions == [("sync_cycle", {})]               # no grab: the view's SYNC as before
+    press(e, (0x93, 0x03))                                  # armed, no grab: OUT turns it off
+    assert fb.actions[-1] == ("tool_out", {})
+    fb.view.update(rotate_mode="OFF", tool_on=False)
+    press(e, (0x93, 0x03))                                  # no tool: OUT arms the delete
+    assert fb.actions[-1] == ("delete_arm", {})
+
+def test_bundled_sync_records_and_out_abandons_the_3d_cursor_on_deck_a():
+    e, fb, sent = make_bundled()
+    fb.view.update(cursor_moving=True, cursor_changed=True)
+    for t in range(0, 600, 20):
+        fb.now = t
+        e.update()
+    assert led_values(sent, (0x91, 0x05))[-1] == LED_ON     # SYNC lit: the cursor moved
+    out = led_values(sent, (0x91, 0x03))
+    assert LED_ON in out[-3:] and LED_OFF in out[-3:]       # OUT blinks
+    press(e, (0x91, 0x05))
+    press(e, (0x91, 0x03))
+    assert fb.actions == [("cursor_save", {}), ("cursor_out", {})]
+    fb.view["cursor_moving"] = False
+    fb.actions.clear()
+    press(e, (0x91, 0x05))
+    assert fb.calls[-1][0] == "view3d.snap_cursor_to_selected" and fb.actions == []
+
+
+def test_flash_blink_needs_flash_ms_and_two_positive_ints():
+    ok = Mapping({"device": "dj_tech_4mix", "bindings": [
+        {"control": "SYNC L/C", "event": "press", "action": "grab_save", "flash_ms": 900, "flash_blink": [150, 150]}]})
+    ok.validate(PROFILE, set(), {"grab_save"})
+    for extra in ({"flash_blink": [150, 150]}, {"flash_ms": 900, "flash_blink": [150]},
+                  {"flash_ms": 900, "flash_blink": [0, 150]}):
+        m = Mapping({"device": "dj_tech_4mix", "bindings": [
+            dict({"control": "SYNC L/C", "event": "press", "action": "grab_save"}, **extra)]})
+        with pytest.raises(MappingError):
+            m.validate(PROFILE, set(), {"grab_save"})
+
+
+def test_bundled_sync_blinks_3_times_when_it_records_then_back_to_its_state():
+    e, fb, sent = make_bundled()
+    fb.view.update(grabbing=True, grab_axis="X", tool_on=True, grab_changed=True)
+    fb.now = 0
+    e.update()
+    press(e, (0x93, 0x05))                  # SYNC: records
+    fb.view["grab_changed"] = False         # at the record now
+    looks = []
+    for t in range(0, 1200, 10):
+        fb.now = t
+        e.update()
+        looks.append(led_values(sent, (0x93, 0x05))[-1])
+    on_runs = sum(1 for a, b in zip([LED_OFF] + looks, looks) if a != LED_ON and b == LED_ON)
+    assert on_runs == 3                     # 3 blinks of 150/150 ms within the 900 ms flash
+    assert looks[-1] == LED_OFF             # then back to its state: nothing changed, dark
+
+
+# --- deck D: the cutting desk (epic direction, task 2) -------------------------------
+
+D = 0x94
+
+
+@pytest.mark.parametrize("note, action, args", [
+    (0x0C, "play_toggle", {}), (0x0B, "shot_start_go", {}), (0x02, "shot_start_here", {}),
+    (0x03, "shot_end_here", {}), (0x04, "shot_loop_toggle", {}), (0x06, "shot_step", {"delta": -1}),
+    (0x07, "shot_step", {"delta": 1}), (0x08, "cut_here", {}), (0x09, "cut_delete_arm", {}),
+])
+@pytest.mark.parametrize("mode", ["OBJECT", "EDIT"])
+def test_bundled_deck_d_keys(note, action, args, mode):
+    e, fb, _ = make_bundled(mode)
+    press(e, (D, note))
+    assert fb.actions == [(action, args)]
+
+
+def test_bundled_deck_d_out_ends_the_shot_and_does_not_arm_the_delete():
+    e, fb, _ = make_bundled()
+    fb.view["add_menu"] = True  # even with a menu open: deck D has no menu
+    press(e, (D, 0x03))
+    assert fb.actions == [("shot_end_here", {})]
+
+
+def test_bundled_deck_d_platter_frames_and_shift_platter_shots():
+    e, fb, _ = make_bundled()
+    e.handle(0xB4, 0x0F, 0x41)
+    e.handle(0xB4, 0x0F, 0x3F)
+    e.handle(0xB4, 0x4F, 0x41)
+    assert fb.actions == [("frame_jog", {"pulses": 1}), ("frame_jog", {"pulses": -1}), ("shot_jog", {"pulses": 1})]
+
+
+def test_bundled_deck_d_cut_delete_needs_two_presses():
+    e, fb, sent = make_bundled()
+    press(e, (D, 0x09))
+    fb.view["cut_armed"] = True
+    e.update()
+    assert led_values(sent, (D, 0x09))[-1] == LED_ON  # blinking (starts lit)
+    press(e, (D, 0x09))
+    assert fb.actions == [("cut_delete_arm", {}), ("cut_delete_confirm", {})]
+
+
+@pytest.mark.parametrize("state, note", [("playing", 0x0C), ("shot_loop", 0x04), ("preview_ready", 0x08),
+                                         ("at_shot_start", 0x0B)])
+def test_bundled_deck_d_leds_follow_their_state(state, note):
+    e, fb, sent = make_bundled()
+    e.update()
+    assert led_values(sent, (D, note))[-1] == LED_OFF
+    fb.view[state] = True
+    fb.now = 20
+    e.update()
+    assert led_values(sent, (D, note))[-1] == LED_ON
+
+
+def test_bundled_crossfader_sends_its_position_to_the_cut():
+    e, fb, _ = make_bundled()
+    e.handle(0xB0, 0x19, 10)
+    e.handle(0xB0, 0x19, 100)
+    assert fb.actions == [("crossfade", {"value": 10}), ("crossfade", {"value": 100})]
 

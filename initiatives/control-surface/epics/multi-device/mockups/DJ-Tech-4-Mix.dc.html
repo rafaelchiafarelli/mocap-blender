@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>DJ-Tech 4-Mix — caixa flutuante</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#7fb3ff}a:hover{color:#a9cbff}
+</style>
+</helmet>
+<div style="width: 1400px; height: 760px; box-sizing: border-box; background: #1d1d1d; color: #e6e6e6; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column; border: 1px solid #3a3a3a; border-radius: 8px; overflow: hidden">
+  <div style="display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: #2b2b2b; border-bottom: 1px solid #3a3a3a; font-size: 13px">
+    <span style="font-weight: 700; letter-spacing: 0.04em">DJ-Tech 4-Mix</span>
+    <span style="color: #9a9a9a">modo</span>
+    <span style="background: #e8963c; color: #1d1d1d; padding: 3px 8px; border-radius: 4px; font-weight: 700">Edit Mode</span>
+    <span style="color: #9a9a9a">esquerda</span>
+    <span style="background: #3d3d3d; padding: 3px 8px; border-radius: 4px">deck C</span>
+    <span style="color: #9a9a9a">direita</span>
+    <span style="background: #3d3d3d; padding: 3px 8px; border-radius: 4px">deck B</span>
+    <span style="color: #9a9a9a">SHIFT</span>
+    <span style="background: #333333; padding: 3px 8px; border-radius: 4px; color: #8a8a8a">solto</span>
+    <span style="flex-grow: 1"></span>
+    <span style="font-family: 'JetBrains Mono', monospace; color: #b8b8b8">passo 2 cm · grade 50 cm · snap: grade</span>
+  </div>
+
+  <div style="padding: 10px 16px; border-bottom: 1px solid #333333">
+    <div style="font-size: 10px; color: #8a8a8a; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px">Fileira de cima · vista e modos</div>
+    <div style="display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 6px">
+      <sc-for list="{{top}}" as="t" hint-placeholder-count="13">
+        <div style="{{t.style}}"><span style="font-size: 9px; color: #8a8a8a; display: block; font-weight: 400">{{t.ctl}}</span>{{t.label}}</div>
+      </sc-for>
+    </div>
+  </div>
+
+  <div style="display: flex; gap: 12px; padding: 12px 16px; flex-grow: 1">
+    <div style="flex: 1 1 0; display: flex; flex-direction: column; gap: 6px; background: #232323; border: 1px solid #353535; border-radius: 6px; padding: 10px">
+      <div style="display: flex; justify-content: space-between; font-size: 11px"><span style="font-weight: 700">Deck C · ferramentas</span><span style="color: #8a8a8a">lado esquerdo</span></div>
+      <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px">
+        <sc-for list="{{deckC}}" as="b" hint-placeholder-count="12">
+          <div style="{{b.style}}"><span style="font-size: 9px; color: #8a8a8a; display: block; font-weight: 400">{{b.ctl}}</span>{{b.label}}<span style="font-size: 9px; color: #b39a6e; display: block; font-weight: 400">{{b.shift}}</span></div>
+        </sc-for>
+      </div>
+      <div style="display: flex; align-items: center; gap: 10px; margin-top: 4px">
+        <svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="26" fill="#2c2c2c" stroke="#555555" stroke-width="2"></circle><circle cx="28" cy="28" r="5" fill="#555555"></circle><line x1="28" y1="28" x2="28" y2="6" stroke="#e8963c" stroke-width="2"></line></svg>
+        <div style="font-size: 12px; line-height: 1.5"><strong>Platter</strong> · empurra o grab pelo passo; ajusta Inset / Bevel / Loop Cut<br><span style="color: #b39a6e">SHIFT</span> · 2º valor (segmentos) · ponto fixo da cage</div>
+      </div>
+    </div>
+
+    <div style="width: 360px; display: flex; flex-direction: column; gap: 6px; background: #232323; border: 1px solid #353535; border-radius: 6px; padding: 10px">
+      <div style="font-size: 11px; font-weight: 700">Mixer</div>
+      <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px">
+        <sc-for list="{{mixer}}" as="m" hint-placeholder-count="4">
+          <div style="display: flex; flex-direction: column; gap: 4px; align-items: stretch">
+            <div style="font-size: 11px; font-weight: 700; text-align: center">{{m.ch}}</div>
+            <sc-for list="{{m.rows}}" as="r" hint-placeholder-count="5">
+              <div style="{{r.style}}"><span style="font-size: 9px; color: #8a8a8a; display: block">{{r.ctl}}</span>{{r.label}}</div>
+            </sc-for>
+          </div>
+        </sc-for>
+      </div>
+      <div style="font-size: 11px; padding: 6px; text-align: center; border-radius: 4px; border: 1px dashed #4a4a4a; color: #6a6a6a"><span style="font-size: 9px; display: block">CROSSFADER</span>livre</div>
+    </div>
+
+    <div style="flex: 1 1 0; display: flex; flex-direction: column; gap: 6px; background: #232323; border: 1px solid #353535; border-radius: 6px; padding: 10px">
+      <div style="display: flex; justify-content: space-between; font-size: 11px"><span style="font-weight: 700">Deck B · Properties</span><span style="color: #8a8a8a">lado direito</span></div>
+      <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px">
+        <sc-for list="{{deckB}}" as="b" hint-placeholder-count="12">
+          <div style="{{b.style}}"><span style="font-size: 9px; color: #8a8a8a; display: block; font-weight: 400">{{b.ctl}}</span>{{b.label}}<span style="font-size: 9px; color: #b39a6e; display: block; font-weight: 400">{{b.shift}}</span></div>
+        </sc-for>
+      </div>
+      <div style="display: flex; align-items: center; gap: 10px; margin-top: 4px">
+        <svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="26" fill="#2c2c2c" stroke="#555555" stroke-width="2"></circle><circle cx="28" cy="28" r="5" fill="#555555"></circle><line x1="28" y1="28" x2="46" y2="16" stroke="#7a9cc6" stroke-width="2"></line></svg>
+        <div style="font-size: 12px; line-height: 1.5"><strong>Platter</strong> · menu aberto: anda pelas linhas; editando: muda o valor<br><span style="color: #6a6a6a">menu fechado: livre</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div style="display: flex; gap: 16px; padding: 8px 16px 12px; border-top: 1px solid #3a3a3a; background: #232323; font-size: 10px; color: #9a9a9a">
+    <span style="display: flex; align-items: center; gap: 5px"><span style="width: 10px; height: 10px; border-radius: 2px; background: #e8963c"></span>aceso / ligado</span>
+    <span style="display: flex; align-items: center; gap: 5px"><span style="width: 10px; height: 10px; border-radius: 2px; border: 2px solid #e8963c"></span>piscando</span>
+    <span style="display: flex; align-items: center; gap: 5px"><span style="width: 10px; height: 10px; border-radius: 2px; background: #333333; border: 1px solid #424242"></span>com função</span>
+    <span style="display: flex; align-items: center; gap: 5px"><span style="width: 10px; height: 10px; border-radius: 2px; border: 1px dashed #4a4a4a"></span>livre</span>
+    <span style="color: #b39a6e">texto dourado = com SHIFT</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1400,"height":760}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const base = 'font-size: 12px; font-weight: 600; padding: 6px 5px; text-align: center; border-radius: 4px; line-height: 1.25; ';
+    const st = {
+      on: base + 'background: #e8963c; color: #1d1d1d',
+      blink: base + 'background: #2e2a24; color: #f0c27a; border: 2px solid #e8963c',
+      off: base + 'background: #333333; color: #d6d6d6; border: 1px solid #424242',
+      free: base + 'border: 1px dashed #4a4a4a; color: #6a6a6a; font-weight: 400'
+    };
+    const mk = (rows) => rows.map(r => ({ ctl: r[0], label: r[1], style: st[r[2]], shift: r[3] || '' }));
+    const top = mk([
+      ['S1 PLAY', 'Object', 'off'], ['S2 PLAY', 'Edit', 'blink'], ['S1 VOL', 'Passo', 'off'], ['S2 VOL', 'Grade', 'off'],
+      ['A', 'Orto ↔ persp.', 'off'], ['B', 'Perspectiva', 'off'], ['C', 'Frame All', 'off'], ['D', 'Frame Sel.', 'off'],
+      ['CUE A', 'Front / Back', 'on'], ['CUE B', 'Top / Bottom', 'off'], ['CUE C', 'Right / Left', 'off'], ['CUE D', 'Câmera', 'off'],
+      ['ENCODER', 'Zoom · dolly', 'off']
+    ]);
+    const deckC = mk([
+      ['IN', 'Rotação', 'off'], ['RE', 'Scale', 'on'], ['OUT', 'Apagar (2×)', 'off'], ['SYNC', 'Confirma / vista', 'off'],
+      ['1', 'Grab livre', 'off'], ['2', 'X', 'blink'], ['3', 'Y', 'off'], ['4', 'Z', 'off'],
+      ['CUP', 'Extrude', 'off', 'Loop Cut'], ['CUE', 'Inset', 'off', 'Subdivide'], ['PLAY', 'Bevel', 'off', 'Merge'], ['VINYL', 'Snap: grade', 'on']
+    ]);
+    const deckB = mk([
+      ['IN', 'Menu Properties', 'off'], ['OUT', 'Volta / apagar', 'off'], ['SYNC', 'Fecha menu', 'off'], ['VINYL', 'Sel.: aresta', 'on'],
+      ['1', 'livre', 'free'], ['2', 'livre', 'free'], ['3', 'livre', 'free'], ['4', 'livre', 'free'],
+      ['CUP', 'livre', 'free'], ['CUE', 'livre', 'free'], ['PLAY', 'livre', 'free'], ['RE', 'livre', 'free']
+    ]);
+    const ch = (name, filter) => ({ ch: name, rows: mk([['HI', 'livre', 'free'], ['MID', 'livre', 'free'], ['LOW', 'livre', 'free'], ['FILTER', filter, filter === 'livre' ? 'free' : 'off'], ['FADER', 'livre', 'free']]) });
+    const mixer = [ch('A', 'livre'), ch('B', 'livre'), ch('C', 'Sel. objeto (Object)'), ch('D', 'livre')];
+    return { top, deckC, deckB, mixer };
+  }
+}
+</script>
+</body>
+</html>
