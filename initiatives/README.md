@@ -24,5 +24,8 @@ Rules specific to this repository:
 |---|---|
 | [baseline](baseline/baseline.md) | Planned — not started |
 | [integration](integration/integration.md) | Planned — not started |
-| [mvp](mvp/mvp.md) | In progress (2026-10-12): the MVP's Blender half |
+| [mvp](mvp/mvp.md) | On hold until the human model exists (Rafael, 2026-11-03): the MVP's Blender half; tasks done |
 | [control-surface](control-surface/control-surface.md) | In progress (2026-11-20): DJ-Tech 4-Mix as a Blender interface extension |
+| [environments](environments/environments.md) | Proposed — free library-and-rules set building for a free camera; not scoped, nothing tested |
+
+Study behind `integration` and `environments`, not a plan yet: [methodology_study.md](methodology_study.md).
