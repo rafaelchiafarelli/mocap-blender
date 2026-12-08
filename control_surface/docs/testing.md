@@ -4,7 +4,7 @@ Three levels, from cheapest to the hardware.
 
 ## 1. pytest (every commit)
 
-From the `mocap-blender` root: `pytest -q` (296 tests + 1 skipped without numpy, 2026-12-03, ~14 s).
+From the `mocap-blender` root: `pytest -q` collects `tests/` (the `mocap_blender` package, which runs the pinned Blender) and `control_surface/tests/` (`pyproject.toml` `testpaths`): 378 passed on 2026-12-07 after the merge into `dev`, ~80 s; `pytest -q control_surface/tests` alone, 354 in ~15 s.
 
 | File | What |
 |---|---|

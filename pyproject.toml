@@ -18,5 +18,5 @@ test = ["pytest>=8"]
 mocap-blender = "mocap_blender.cli:main"
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "control_surface/tests"]
 addopts = "-ra"
